@@ -24,9 +24,9 @@ Output: `text` (cleaned pages, array), `pages[{index,text,chars}]`, `stats{pages
 | Parameter | Default | |
 |---|---|---|
 | Pages | `={{ $json.text }}` | String, array of strings or `[{ text }]` |
-| Rules | Generic Invoice (DE) | Preset or **Custom Rules (JSON)** — see [RULES.md](RULES.md) |
+| Rules | Generic Invoice (DE) | Preset or **Custom Rules (JSON)** — see [RULES.md](RULES.md). The *Rules* selector itself cannot be an expression (n8n passes expressions on option parameters through unresolved); to switch rule sets per item, choose *Custom Rules (JSON)* and put the expression (e.g. `{{ $json.department.rules }}`) into the JSON field |
 | Options › Likely Scanned | false | Set to `={{ $json.stats.isLikelyScanned }}`: a scan fails with a clear message |
-| Options › When No Document Is Found | Emit Empty Item | or Skip Item / Throw Error |
+| Options › When No Document Is Found | Emit Empty Item (`item`) | or Skip Item (`skip`) / Throw Error (`error`) — the value names are what you see in expressions |
 | Options › Include Unit Text | false | Adds `unitText` for debugging rules |
 | Options › Include Input Fields | false | |
 
