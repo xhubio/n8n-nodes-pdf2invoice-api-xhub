@@ -165,7 +165,7 @@ export async function execute(
 							...base,
 							documentsFound: 0,
 							document: null,
-							fields: null,
+							fields: {},
 							missing: [],
 							warnings: [reason],
 						} as IDataObject,

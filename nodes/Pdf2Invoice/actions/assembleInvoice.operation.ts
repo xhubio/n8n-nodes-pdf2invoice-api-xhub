@@ -196,7 +196,13 @@ export async function execute(
 
 	for (let i = 0; i < items.length; i++) {
 		try {
-			const fields = requireObject(this, readJsonParam(this, 'fields', i), 'Fields', i);
+			// `fields` may be null/empty when Extract Fields found no document — the
+			// checks then report every missing field instead of aborting the workflow.
+			const rawFields = readJsonParam(this, 'fields', i);
+			const fields =
+				rawFields === null || rawFields === undefined || rawFields === ''
+					? {}
+					: requireObject(this, rawFields, 'Fields', i);
 			const seller = requireObject(
 				this,
 				readJsonParam(this, 'seller', i),

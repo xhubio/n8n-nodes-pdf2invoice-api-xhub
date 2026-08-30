@@ -8,6 +8,10 @@ A rule set is a JSON document that tells **Extract Fields** where the values of 
 
 The node reads the text that n8n's core node **Extract from File** (operation *PDF*, **Join Pages off**) produces — one string per page. Run **Normalize Text** first: it repairs hyphenation, collapses spaces and flags scans without a text layer. Patterns are written against *that* text, line by line. pdf.js groups lines differently from `pdftotext`; when writing rules, look at the actual node output (enable *Include Unit Text* in Extract Fields).
 
+## Presets
+
+`generic-invoice-de` and `generic-credit-note-de` read typical Word/Excel documents with **German or English labels** (`Rechnungsnummer` / `Invoice No.`, `Rechnungsempfänger` / `Bill to`, `Nettobetrag` / `Net total`, `USt` / `VAT`, …) and **German number and date formats** (`1.500,00 EUR`, `14.07.2026`, `14. Juli 2026`). Copy a preset into *Custom Rules (JSON)* to adapt it to a layout.
+
 ## Shape
 
 ```jsonc

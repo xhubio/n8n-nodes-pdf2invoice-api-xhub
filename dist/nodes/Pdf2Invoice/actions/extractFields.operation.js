@@ -144,7 +144,7 @@ async function execute(items) {
                             ...base,
                             documentsFound: 0,
                             document: null,
-                            fields: null,
+                            fields: {},
                             missing: [],
                             warnings: [reason],
                         },
