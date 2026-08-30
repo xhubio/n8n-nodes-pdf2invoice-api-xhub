@@ -1,0 +1,218 @@
+/**
+ * Value transforms for German-style documents (de-DE locale).
+ *
+ * Every transform returns `null` when it cannot read its input. Nothing here
+ * guesses: a number that does not parse is `null`, not `0`; a date that does
+ * not match is `null`, not "today". Missing values surface by name downstream.
+ */
+
+export const MONTHS: Record<string, number> = {
+	januar: 1,
+	january: 1,
+	jan: 1,
+	februar: 2,
+	february: 2,
+	feb: 2,
+	märz: 3,
+	maerz: 3,
+	march: 3,
+	mär: 3,
+	mar: 3,
+	april: 4,
+	apr: 4,
+	mai: 5,
+	may: 5,
+	juni: 6,
+	june: 6,
+	jun: 6,
+	juli: 7,
+	july: 7,
+	jul: 7,
+	august: 8,
+	aug: 8,
+	september: 9,
+	sep: 9,
+	sept: 9,
+	oktober: 10,
+	october: 10,
+	okt: 10,
+	oct: 10,
+	november: 11,
+	nov: 11,
+	dezember: 12,
+	december: 12,
+	dez: 12,
+	dec: 12,
+};
+
+export const COUNTRIES: Record<string, string> = {
+	deutschland: 'DE',
+	germany: 'DE',
+	österreich: 'AT',
+	oesterreich: 'AT',
+	austria: 'AT',
+	schweiz: 'CH',
+	switzerland: 'CH',
+	frankreich: 'FR',
+	france: 'FR',
+	niederlande: 'NL',
+	netherlands: 'NL',
+	belgien: 'BE',
+	belgium: 'BE',
+	italien: 'IT',
+	italy: 'IT',
+	spanien: 'ES',
+	spain: 'ES',
+	polen: 'PL',
+	poland: 'PL',
+	luxemburg: 'LU',
+	luxembourg: 'LU',
+};
+
+/** Trimmed string or `null` for empty/absent input. */
+export function textValue(value: unknown): string | null {
+	if (value === null || value === undefined) return null;
+	const s = String(value).trim();
+	return s === '' ? null : s;
+}
+
+/** All whitespace removed — for identifiers that pdf text layers split ("RE- 2026 -0042"). */
+export function idValue(value: unknown): string | null {
+	const s = textValue(value);
+	return s ? s.replace(/\s+/g, '') : null;
+}
+
+/**
+ * "1.500,00" → 1500 · "1,500.00" → 1500 · "-1.991,11" → -1991.11 · "12,5" → 12.5
+ * The decimal separator is the last `.` or `,` followed by one or two digits;
+ * every other separator is a thousands separator.
+ */
+export function parseNumberDe(value: unknown): number | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+	let t = String(value).replace(/\s/g, '');
+	if (t === '') return null;
+	const m = t.match(/[.,](\d{1,2})$/);
+	if (m) {
+		t = t.slice(0, -m[1].length - 1).replace(/[.,]/g, '') + '.' + m[1];
+	} else {
+		t = t.replace(/[.,]/g, '');
+	}
+	if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+	const n = Number.parseFloat(t);
+	return Number.isFinite(n) ? n : null;
+}
+
+/** "14.07.2026" · "14. Juli 2026" · "14 Juli 2026" · "2026-07-14" → "2026-07-14" */
+export function parseDateDe(value: unknown): string | null {
+	if (value === null || value === undefined) return null;
+	const str = String(value);
+	let m = str.match(/(\d{4})-(\d{2})-(\d{2})/);
+	if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+	m = str.match(/(\d{1,2})\.?\s*([A-Za-zÄÖÜäöü]+)\.?\s*(\d{4})/);
+	if (m) {
+		const month = MONTHS[m[2].toLowerCase()];
+		if (month) return `${m[3]}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+	}
+	m = str.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+	if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+	return null;
+}
+
+/** "DE 123 456 789" → "DE123456789"; anything that is not a VAT id shape → null. */
+export function normalizeVatId(value: unknown): string | null {
+	const s = idValue(value)?.toUpperCase() ?? null;
+	return s && s.length >= 5 && /^[A-Z]{2}[0-9A-Z]*\d[0-9A-Z]*$/.test(s) ? s : null;
+}
+
+/** "DE02 1203 0000 0000 2020 51" → "DE02120300000000202051"; wrong shape → null. */
+export function normalizeIban(value: unknown): string | null {
+	const s = idValue(value)?.toUpperCase() ?? null;
+	return s && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) ? s : null;
+}
+
+export interface Address {
+	name: string | null;
+	street: string | null;
+	postalCode: string | null;
+	city: string | null;
+	countryCode: string;
+}
+
+/**
+ * Address block lines → structured address.
+ * Line 1 = name, "12345 City" line = postal code + city, everything in
+ * between = street, an optional trailing country line ("Deutschland", "DE").
+ */
+export function addressFromLines(lines: unknown, defaultCountry = 'DE'): Address {
+	const z = (Array.isArray(lines) ? lines : String(lines ?? '').split('\n'))
+		.map((l) => String(l).trim())
+		.filter(Boolean);
+	if (!z.length)
+		return { name: null, street: null, postalCode: null, city: null, countryCode: defaultCountry };
+
+	let country: string | null = null;
+	const last = z[z.length - 1];
+	if (COUNTRIES[last.toLowerCase()]) {
+		country = COUNTRIES[last.toLowerCase()];
+		z.pop();
+	} else if (/^[A-Z]{2}$/.test(last)) {
+		country = last;
+		z.pop();
+	}
+
+	const iZip = z.findIndex((l) => /^(D-)?\d{4,5}\s+\S/.test(l));
+	const m = iZip >= 0 ? z[iZip].match(/^(?:D-)?(\d{4,5})\s+(.+)$/) : null;
+
+	return {
+		name: z[0] ?? null,
+		street: iZip > 1 ? z.slice(1, iZip).join(', ') : null,
+		postalCode: m ? m[1] : null,
+		city: m ? m[2] : null,
+		countryCode: country ?? defaultCountry,
+	};
+}
+
+export type TransformName =
+	'text' | 'id' | 'number-de' | 'date-de' | 'vat-id' | 'iban' | 'address-de' | 'lines';
+
+export const TRANSFORM_NAMES: TransformName[] = [
+	'text',
+	'id',
+	'number-de',
+	'date-de',
+	'vat-id',
+	'iban',
+	'address-de',
+	'lines',
+];
+
+/** Apply a named transform to a captured value (string) or block (lines). */
+export function applyTransform(name: TransformName | undefined, value: string | string[]): unknown {
+	switch (name ?? 'text') {
+		case 'text':
+			return Array.isArray(value) ? textValue(value.join('\n')) : textValue(value);
+		case 'id':
+			return idValue(Array.isArray(value) ? value.join(' ') : value);
+		case 'number-de':
+			return parseNumberDe(Array.isArray(value) ? value.join(' ') : value);
+		case 'date-de':
+			return parseDateDe(Array.isArray(value) ? value.join(' ') : value);
+		case 'vat-id':
+			return normalizeVatId(Array.isArray(value) ? value.join(' ') : value);
+		case 'iban':
+			return normalizeIban(Array.isArray(value) ? value.join(' ') : value);
+		case 'address-de':
+			return addressFromLines(value);
+		case 'lines':
+			return Array.isArray(value) ? value : String(value).split('\n');
+		default:
+			return textValue(Array.isArray(value) ? value.join('\n') : value);
+	}
+}
+
+/** Round to cents. `null` stays `null`. */
+export function roundCents(n: number | null | undefined): number | null {
+	if (n === null || n === undefined || !Number.isFinite(n)) return null;
+	return Math.round(n * 100) / 100;
+}

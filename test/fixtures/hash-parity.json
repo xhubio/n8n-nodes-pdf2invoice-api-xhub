@@ -1,0 +1,166 @@
+{
+	"_provenance": "Generated 2026-08-30 with the backend's own implementation: `bun run` of a script importing calculatePayloadHash/canonicalJson from saas-readme/repo/packages/backend/invoice-backend/src/plugin-invoice-outbound/services/hash.service.ts (invoice-backend 1.165.3). Regenerate whenever hash.service.ts changes; the test hash.test.ts must keep passing.",
+	"cases": [
+		{
+			"name": "invoice payload, natural key order",
+			"payload": {
+				"type": "invoice",
+				"invoiceNumber": "RE-2026-0042",
+				"issueDate": "2026-07-14",
+				"dueDate": "2026-08-13",
+				"currency": "EUR",
+				"seller": {
+					"name": "Musterfirma GmbH",
+					"vatId": "DE123456788",
+					"bankAccount": {
+						"iban": "DE02120300000000202051",
+						"bic": "BYLADEM1001"
+					},
+					"contact": {
+						"name": "Erika Muster",
+						"phone": "+49 30 1234567"
+					},
+					"countryCode": "DE",
+					"street": "Musterstraße 1",
+					"postalCode": "12345",
+					"city": "Musterstadt"
+				},
+				"buyer": {
+					"name": "Beispiel Kunde AG",
+					"street": "Beispielweg 5",
+					"postalCode": "54321",
+					"city": "Beispielstadt",
+					"countryCode": "DE"
+				},
+				"items": [
+					{
+						"position": 1,
+						"description": "Beratung Juli 2026",
+						"quantity": 10,
+						"unit": "HUR",
+						"unitPrice": 150,
+						"netAmount": 1500,
+						"taxRate": 19,
+						"taxCategoryCode": "S",
+						"taxAmount": 285,
+						"grossAmount": 1785
+					}
+				],
+				"taxSummary": [
+					{
+						"taxRate": 19,
+						"taxCategoryCode": "S",
+						"netAmount": 1500,
+						"taxAmount": 285
+					}
+				],
+				"subtotal": 1500,
+				"total": 1785,
+				"countrySpecific": {
+					"countryCode": "DE",
+					"buyerReference": "991-12345-67"
+				},
+				"paymentMethods": [
+					{
+						"type": "bank_transfer",
+						"details": "SEPA credit transfer to the account stated"
+					}
+				],
+				"paymentTerms": {
+					"dueDays": 30,
+					"description": "Payable by 2026-08-13 without deduction."
+				}
+			},
+			"hash": "c14c49dd5766777517361d4cc564641d6fa45e78a7ba9f1d549be07833d91be8"
+		},
+		{
+			"name": "same invoice, reversed/shuffled key order",
+			"payload": {
+				"paymentTerms": {
+					"description": "Payable by 2026-08-13 without deduction.",
+					"dueDays": 30
+				},
+				"total": 1785,
+				"subtotal": 1500,
+				"taxSummary": [
+					{
+						"taxAmount": 285,
+						"netAmount": 1500,
+						"taxCategoryCode": "S",
+						"taxRate": 19
+					}
+				],
+				"items": [
+					{
+						"grossAmount": 1785,
+						"taxAmount": 285,
+						"taxCategoryCode": "S",
+						"taxRate": 19,
+						"netAmount": 1500,
+						"unitPrice": 150,
+						"unit": "HUR",
+						"quantity": 10,
+						"description": "Beratung Juli 2026",
+						"position": 1
+					}
+				],
+				"buyer": {
+					"countryCode": "DE",
+					"city": "Beispielstadt",
+					"postalCode": "54321",
+					"street": "Beispielweg 5",
+					"name": "Beispiel Kunde AG"
+				},
+				"seller": {
+					"city": "Musterstadt",
+					"postalCode": "12345",
+					"street": "Musterstraße 1",
+					"countryCode": "DE",
+					"contact": {
+						"phone": "+49 30 1234567",
+						"name": "Erika Muster"
+					},
+					"bankAccount": {
+						"bic": "BYLADEM1001",
+						"iban": "DE02120300000000202051"
+					},
+					"vatId": "DE123456788",
+					"name": "Musterfirma GmbH"
+				},
+				"currency": "EUR",
+				"dueDate": "2026-08-13",
+				"issueDate": "2026-07-14",
+				"invoiceNumber": "RE-2026-0042",
+				"type": "invoice",
+				"countrySpecific": {
+					"buyerReference": "991-12345-67",
+					"countryCode": "DE"
+				},
+				"paymentMethods": [
+					{
+						"details": "SEPA credit transfer to the account stated",
+						"type": "bank_transfer"
+					}
+				]
+			},
+			"hash": "c14c49dd5766777517361d4cc564641d6fa45e78a7ba9f1d549be07833d91be8"
+		},
+		{
+			"name": "null, undefined (dropped), array order, unicode, -0",
+			"payload": {
+				"z": null,
+				"a": [
+					3,
+					{
+						"x": "ä€"
+					}
+				],
+				"m": 1.5,
+				"n": 0,
+				"s": ""
+			},
+			"hash": "176a08650284559cfd43316c5d5ef7e8fcd695b6330fafeb3cfa7e9cef0d4266",
+			"canonical": "{\"a\":[3,{\"x\":\"ä€\"}],\"m\":1.5,\"n\":0,\"s\":\"\",\"z\":null}"
+		}
+	]
+}

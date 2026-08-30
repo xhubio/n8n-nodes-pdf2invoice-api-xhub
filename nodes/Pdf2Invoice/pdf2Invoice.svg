@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- left: the legacy PDF (grey document) -->
+  <path d="M6 8h18l8 8v34a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z" fill="#E4E4E7"/>
+  <path d="M24 8v6a2 2 0 0 0 2 2h6z" fill="#A1A1AA"/>
+  <rect x="9" y="22" width="14" height="2.5" rx="1" fill="#A1A1AA"/>
+  <rect x="9" y="28" width="17" height="2.5" rx="1" fill="#A1A1AA"/>
+  <rect x="9" y="34" width="12" height="2.5" rx="1" fill="#A1A1AA"/>
+  <rect x="9" y="40" width="15" height="2.5" rx="1" fill="#A1A1AA"/>
+  <!-- arrow -->
+  <path d="M35 32h10" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"/>
+  <path d="M42 27l5 5-5 5" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- right: structured invoice data (blue card with rows) -->
+  <rect x="38" y="10" width="23" height="44" rx="4" fill="#DBEAFE"/>
+  <rect x="42" y="16" width="15" height="4" rx="2" fill="#2563EB"/>
+  <rect x="42" y="24" width="15" height="3" rx="1.5" fill="#93C5FD"/>
+  <rect x="42" y="30" width="15" height="3" rx="1.5" fill="#93C5FD"/>
+  <rect x="42" y="36" width="15" height="3" rx="1.5" fill="#93C5FD"/>
+  <rect x="42" y="44" width="15" height="4" rx="2" fill="#2563EB"/>
+</svg>

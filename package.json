@@ -1,0 +1,82 @@
+{
+  "name": "n8n-nodes-pdf2invoice-api-xhub",
+  "version": "0.1.0",
+  "description": "n8n community node that turns the text of legacy PDF invoices (Word/Excel) into EN 16931 invoice data — rule-based extraction, assembly with checks, content fingerprint, duplicate guard. Pairs with n8n-nodes-invoice-api-xhub for validation and e-invoice generation.",
+  "keywords": [
+    "n8n-community-node-package",
+    "pdf",
+    "invoice",
+    "e-invoice",
+    "electronic-invoice",
+    "en16931",
+    "xrechnung",
+    "zugferd",
+    "factur-x",
+    "extraction",
+    "rule-based",
+    "automation",
+    "workflow",
+    "germany"
+  ],
+  "license": "MIT",
+  "homepage": "https://invoice-api.xhub.io/docs/integrations/n8n",
+  "author": {
+    "name": "Patrick Jerominek",
+    "email": "pje@xhub.io"
+  },
+  "contributors": [
+    "Patrick Jerominek <pje@xhub.io> (https://github.com/pa201608)",
+    "Torsten Link <link@team.xhub.io> (https://github.com/darlenya)"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xhubio/n8n-nodes-pdf2invoice-api-xhub.git"
+  },
+  "engines": {
+    "node": ">=22.0",
+    "pnpm": ">=9.0"
+  },
+  "packageManager": "pnpm@10.29.3",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc && gulp build:icons && gulp build:presets",
+    "dev": "tsc --watch",
+    "format": "prettier nodes shared test --write",
+    "lint": "eslint nodes shared --ext .ts",
+    "lint:fix": "eslint nodes shared --ext .ts --fix",
+    "prepublishOnly": "pnpm build && pnpm lint",
+    "test": "jest",
+    "test:ci": "jest",
+    "release": "./scripts/release.sh",
+    "release:minor": "./scripts/release.sh minor",
+    "release:major": "./scripts/release.sh major"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [],
+    "nodes": [
+      "dist/nodes/Pdf2Invoice/Pdf2InvoiceXhub.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^25.6.0",
+    "@typescript-eslint/eslint-plugin": "^8.58.1",
+    "@typescript-eslint/parser": "^8.58.1",
+    "eslint": "^8.57.1",
+    "eslint-plugin-n8n-nodes-base": "^1.16.6",
+    "gulp": "^5.0.1",
+    "jest": "^30.3.0",
+    "n8n-workflow": "^2.13.1",
+    "prettier": "^3.8.2",
+    "ts-jest": "^29.4.9",
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

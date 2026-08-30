@@ -1,0 +1,31 @@
+{
+	"node": "n8n-nodes-pdf2invoice-api-xhub.pdf2InvoiceXhub",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Finance & Accounting", "Utility"],
+	"alias": [
+		"pdf",
+		"invoice",
+		"e-invoice",
+		"einvoice",
+		"extract",
+		"extraction",
+		"parser",
+		"rules",
+		"en16931",
+		"xrechnung",
+		"zugferd",
+		"fingerprint",
+		"duplicate"
+	],
+	"resources": {
+		"primaryDocumentation": [
+			{
+				"url": "https://invoice-api.xhub.io/docs/integrations/n8n"
+			},
+			{
+				"url": "https://github.com/xhubio/n8n-nodes-pdf2invoice-api-xhub#readme"
+			}
+		]
+	}
+}

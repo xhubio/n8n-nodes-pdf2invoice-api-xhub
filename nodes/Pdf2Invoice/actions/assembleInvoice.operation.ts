@@ -1,0 +1,266 @@
+import type {
+	IDataObject,
+	IExecuteFunctions,
+	INodeExecutionData,
+	INodeProperties,
+} from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+import {
+	type AssembleDefaults,
+	type CustomerInput,
+	type SellerInput,
+	assembleInvoice,
+} from '../../../shared/assemble';
+import { failureItem, isRecord, readJsonParam, requireObject } from '../../../shared/params';
+
+export const description: INodeProperties[] = [
+	{
+		displayName: 'Fields',
+		name: 'fields',
+		type: 'json',
+		default: '={{ $json.fields }}',
+		required: true,
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+		description: 'The extracted fields of one document (output of "Extract Fields")',
+	},
+	{
+		displayName: 'Document Type',
+		name: 'documentType',
+		type: 'options',
+		options: [
+			{
+				name: 'Auto',
+				value: 'auto',
+				description: 'From the fields (documentType), else from the sign of the total',
+			},
+			{ name: 'Credit Note', value: 'credit_note' },
+			{ name: 'Invoice', value: 'invoice' },
+		],
+		default: 'auto',
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+	},
+	{
+		displayName: 'Seller',
+		name: 'seller',
+		type: 'json',
+		default: '',
+		required: true,
+		typeOptions: { rows: 8 },
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+		description:
+			'The issuing company: name, street, postalCode, city, countryCode, vatId, email, contact { name, phone, email }, bankAccount { iban, bic, bankName }. Contact and bank account are required by BR-DE-1/2.',
+	},
+	{
+		displayName: 'Buyer From',
+		name: 'buyerSource',
+		type: 'options',
+		noDataExpression: true,
+		options: [
+			{ name: 'Buyer Object', value: 'buyer', description: 'A buyer object given directly' },
+			{
+				name: 'Customer Table',
+				value: 'customers',
+				description: 'Look the buyer up by the name printed in the address block',
+			},
+		],
+		default: 'customers',
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+	},
+	{
+		displayName: 'Customer Table',
+		name: 'customers',
+		type: 'json',
+		default: '',
+		typeOptions: { rows: 8 },
+		displayOptions: { show: { operation: ['assembleInvoice'], buyerSource: ['customers'] } },
+		description:
+			'Object keyed by buyer name (lower-case, single spaces): { "beispiel kunde ag": { name, email, leitwegId, street, postalCode, city, countryCode, vatId } }. E-mail and Leitweg-ID are never printed on the PDF — they must come from here.',
+	},
+	{
+		displayName: 'Buyer',
+		name: 'buyer',
+		type: 'json',
+		default: '',
+		typeOptions: { rows: 6 },
+		displayOptions: { show: { operation: ['assembleInvoice'], buyerSource: ['buyer'] } },
+		description:
+			'Buyer object: name, email, leitwegId (or buyerReference), street, postalCode, city, countryCode, vatId. Missing address parts are taken from the document.',
+	},
+	{
+		displayName: 'Defaults',
+		name: 'defaults',
+		type: 'collection',
+		placeholder: 'Add Default',
+		default: {},
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+		options: [
+			{
+				displayName: 'Country Code',
+				name: 'countryCode',
+				type: 'string',
+				default: 'DE',
+				description:
+					'Country of the seller (countrySpecific.countryCode) when the seller object has none',
+			},
+			{ displayName: 'Currency', name: 'currency', type: 'string', default: 'EUR' },
+			{
+				displayName: 'Due Days',
+				name: 'dueDays',
+				type: 'number',
+				default: 0,
+				description: 'Days after the issue date when the document has no due date',
+			},
+			{
+				displayName: 'Payment Method Details',
+				name: 'paymentMethodDetails',
+				type: 'string',
+				default: 'SEPA credit transfer to the account stated',
+			},
+			{
+				displayName: 'Payment Terms (Credit Note)',
+				name: 'paymentTermsCreditNote',
+				type: 'string',
+				default: 'Please quote the credit note number when offsetting.',
+			},
+			{
+				displayName: 'Payment Terms (Invoice)',
+				name: 'paymentTermsInvoice',
+				type: 'string',
+				default: 'Payable by {dueDate} without deduction.',
+				description: '{dueDate} is replaced. Must not be empty (PEPPOL-EN16931-R008).',
+			},
+			{
+				displayName: 'Require Buyer Reference',
+				name: 'requireBuyerReference',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether a missing buyer reference / Leitweg-ID (BT-10) is an error — Germany requires it in ZUGFeRD and XRechnung',
+			},
+			{
+				displayName: 'Tax Rate (%)',
+				name: 'taxRate',
+				type: 'number',
+				default: 19,
+				description: 'Used when neither the line items nor the document state a rate',
+			},
+			{
+				displayName: 'Tolerance',
+				name: 'tolerance',
+				type: 'number',
+				default: 0.02,
+				description: 'Maximum difference in currency units before totals count as a mismatch',
+			},
+			{
+				displayName: 'Unit Code',
+				name: 'unit',
+				type: 'string',
+				default: 'C62',
+				description: 'UN/ECE Rec 20 unit for line items without one (C62 = piece)',
+			},
+		],
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { operation: ['assembleInvoice'] } },
+		options: [
+			{
+				displayName: 'Fail on Errors',
+				name: 'failOnError',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to fail the node when a check of severity error is raised (otherwise ok = false in the output)',
+			},
+			{
+				displayName: 'Include Input Fields',
+				name: 'includeInput',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to keep the incoming JSON fields in the output item',
+			},
+		],
+	},
+];
+
+export async function execute(
+	this: IExecuteFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	const returnData: INodeExecutionData[] = [];
+
+	for (let i = 0; i < items.length; i++) {
+		try {
+			const fields = requireObject(this, readJsonParam(this, 'fields', i), 'Fields', i);
+			const seller = requireObject(
+				this,
+				readJsonParam(this, 'seller', i),
+				'Seller',
+				i,
+			) as SellerInput;
+			const documentType = this.getNodeParameter('documentType', i, 'auto') as
+				'auto' | 'invoice' | 'credit_note';
+			const buyerSource = this.getNodeParameter('buyerSource', i, 'customers') as string;
+			const defaults = this.getNodeParameter('defaults', i, {}) as Partial<AssembleDefaults>;
+			const options = this.getNodeParameter('options', i, {}) as IDataObject;
+
+			let customers: Record<string, CustomerInput> | null = null;
+			let buyer: CustomerInput | null = null;
+			if (buyerSource === 'buyer') {
+				buyer = requireObject(this, readJsonParam(this, 'buyer', i), 'Buyer', i) as CustomerInput;
+			} else {
+				const raw = readJsonParam(this, 'customers', i);
+				if (!isRecord(raw))
+					throw new NodeOperationError(
+						this.getNode(),
+						'Customer Table must be a JSON object keyed by buyer name.',
+						{ itemIndex: i },
+					);
+				customers = raw as Record<string, CustomerInput>;
+			}
+
+			const result = assembleInvoice({ fields, documentType, seller, customers, buyer, defaults });
+			const errors = result.checks.filter((c) => c.severity === 'error');
+
+			if (options.failOnError === true && errors.length) {
+				throw new NodeOperationError(
+					this.getNode(),
+					`Assemble failed with ${errors.length} error(s): ${errors.map((c) => `[${c.code}] ${c.message}`).join(' | ')}`,
+					{
+						itemIndex: i,
+					},
+				);
+			}
+
+			returnData.push({
+				json: {
+					...(options.includeInput === true ? items[i].json : {}),
+					ok: result.ok,
+					invoice: result.invoice,
+					checks: result.checks,
+					errorCount: errors.length,
+					warningCount: result.checks.length - errors.length,
+					documentType: result.documentType,
+					customerFound: result.customerFound,
+					buyerKey: result.buyerKey,
+					recipient: result.recipient,
+				} as IDataObject,
+				binary: items[i].binary,
+				pairedItem: { item: i },
+			});
+		} catch (error) {
+			if (this.continueOnFail()) {
+				returnData.push(failureItem(error, i, { ok: false }));
+				continue;
+			}
+			throw error;
+		}
+	}
+
+	return returnData;
+}

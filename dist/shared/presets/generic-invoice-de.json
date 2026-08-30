@@ -1,0 +1,67 @@
+{
+	"version": 1,
+	"locale": "de-DE",
+	"pageSplit": { "mode": "perPage", "skipWithout": "invoiceNumber" },
+	"documentType": {
+		"creditNote": "^Gutschrift",
+		"invoice": "^Rechnung(?:snummer|s-Nr\\.?|\\s*Nr\\.?)?\\s*:",
+		"default": "invoice"
+	},
+	"fields": {
+		"invoiceNumber": {
+			"pattern": "^Rechnung(?:snummer|s-Nr\\.?|\\s*Nr\\.?)?\\s*:\\s*(?<v>\\S.*)$",
+			"transform": "id",
+			"required": true
+		},
+		"issueDate": {
+			"pattern": "^(?:Rechnungsdatum|Datum)\\s*:\\s*(?<v>.+)$",
+			"transform": "date-de",
+			"required": true
+		},
+		"dueDate": {
+			"pattern": "(?:Fällig(?:keit)?(?:\\s*bis)?(?:\\s*zum)?|Zahlbar\\s*bis)\\s*:?\\s*(?<v>\\d{1,2}\\.\\s*[A-Za-zÄÖÜäöü]+\\.?\\s*\\d{4}|\\d{1,2}\\.\\d{1,2}\\.\\d{4})",
+			"transform": "date-de"
+		},
+		"orderNumber": {
+			"pattern": "^(?:Bestell(?:-?nummer|ung)|Auftrag(?:s-?nummer)?)\\s*:\\s*(?<v>\\S+)",
+			"transform": "id"
+		},
+		"sellerVatId": {
+			"pattern": "USt-?IdNr\\.?\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
+			"transform": "vat-id"
+		},
+		"subtotal": {
+			"pattern": "^(?:Nettobetrag|Netto(?:summe)?|Zwischensumme)\\s*:?\\s*(?:EUR\\s*)?(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"taxRate": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*(?<v>[\\d,]+)\\s*%",
+			"transform": "number-de"
+		},
+		"taxAmount": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*[\\d,]+\\s*%\\s*:?\\s*(?:EUR\\s*)?(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"total": {
+			"pattern": "^(?:Gesamtbetrag|Gesamt(?:summe)?|Rechnungsbetrag|Brutto(?:betrag)?|Total)\\s*:?\\s*(?:EUR\\s*)?(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de",
+			"required": true
+		}
+	},
+	"blocks": {
+		"buyerAddress": {
+			"start": "^(?:Rechnungsempfänger|Rechnungsanschrift|Rechnung\\s+an)\\s*:?$",
+			"end": "^(?:Rechnung|Datum|Bestell|Auftrag|Kunden|Sehr geehrte)",
+			"maxLines": 6,
+			"transform": "address-de"
+		}
+	},
+	"items": {
+		"line": "^(?<description>.+?)\\s+(?:(?<quantity>\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(?<unitPrice>-?[\\d.,]+)\\s+)?(?<netAmount>-?\\d[\\d.]*,\\d{2})\\s*(?:EUR|€)$",
+		"exclude": [
+			"^(?:Nettobetrag|Netto|Zwischensumme|USt|MwSt|Umsatzsteuer|Gesamt|Rechnungsbetrag|Brutto|Total|\\+)"
+		],
+		"collectAs": null
+	},
+	"notes": { "lines": "^(?:Leistungszeitraum|Referenz|Kundennummer|Ihre Zeichen)\\s*:" }
+}

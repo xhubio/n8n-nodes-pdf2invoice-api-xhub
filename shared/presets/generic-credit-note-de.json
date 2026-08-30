@@ -1,0 +1,57 @@
+{
+	"version": 1,
+	"locale": "de-DE",
+	"pageSplit": { "mode": "perPage", "skipWithout": "invoiceNumber" },
+	"documentType": { "creditNote": "^Gutschrift", "default": "credit_note" },
+	"fields": {
+		"invoiceNumber": {
+			"pattern": "^Gutschrift(?:s?-?\\s*(?:Nr\\.?|nummer))?\\s*:\\s*(?<v>\\S.*)$",
+			"transform": "id",
+			"required": true
+		},
+		"issueDate": {
+			"pattern": "^(?:Gutschriftsdatum|Datum)\\s*:\\s*(?<v>.+)$",
+			"transform": "date-de",
+			"required": true
+		},
+		"orderNumber": { "pattern": "^Referenz\\s*:\\s*(?<v>\\S+)", "transform": "id" },
+		"sellerVatId": {
+			"pattern": "USt-?IdNr\\.?\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
+			"transform": "vat-id"
+		},
+		"subtotal": {
+			"pattern": "^(?:Restbetrag,?\\s*netto|Nettobetrag|Netto)\\s*:?\\s*(?<v>-?[\\d.,\\s]+?)\\s*(?:EUR|€)$",
+			"transform": "number-de",
+			"required": true
+		},
+		"taxRate": {
+			"pattern": "^(?:Zzgl\\.?\\s*)?(?:MwSt\\.?|USt\\.?)\\s*(?<v>[\\d,]+)\\s*%",
+			"transform": "number-de"
+		},
+		"taxAmount": {
+			"pattern": "^(?:Zzgl\\.?\\s*)?(?:MwSt\\.?|USt\\.?)\\s*[\\d,]+\\s*%\\s*:?\\s*(?<v>-?[\\d.,\\s]+?)\\s*(?:EUR|€)$",
+			"transform": "number-de"
+		},
+		"total": {
+			"pattern": "^(?:Gutschriftbetrag|Gutschriftsbetrag|Gesamtbetrag)(?:,?\\s*brutto)?\\s*:?\\s*(?<v>-?[\\d.,\\s]+?)\\s*(?:EUR|€)$",
+			"transform": "number-de",
+			"required": true
+		}
+	},
+	"blocks": {
+		"buyerAddress": {
+			"start": "^(?:Rechnungsempfänger|Empfänger|Gutschrift\\s+an)\\s*:?$",
+			"end": "^(?:Gutschrift|Datum|Referenz|Abnahmestelle|Sehr geehrte)",
+			"maxLines": 6,
+			"transform": "address-de"
+		}
+	},
+	"items": {
+		"line": "^(?<description>.+?)\\s+(?<netAmount>-?\\d[\\d.]*,\\d{2})\\s*(?:EUR|€)$",
+		"exclude": [
+			"^(?:Restbetrag|Nettobetrag|Netto|Zzgl|MwSt|USt|Gutschriftbetrag|Gutschriftsbetrag|Gesamt)"
+		],
+		"collectAs": { "description": "Credit per attached statement", "amountField": "subtotal" }
+	},
+	"notes": { "lines": "^(?:Abnahmestelle|Referenz|Zählernummer|Lieferstelle)\\s*:" }
+}
