@@ -28,4 +28,38 @@ describe('fingerprint.operation', () => {
 		expect(out.json.extension).toBe('xml');
 		expect(out.json.department).toBeUndefined();
 	});
+
+	it('honours the extension override', async () => {
+		const xml = createMockExecuteFunctions({
+			nodeParameters: {
+				invoice: parity.cases[0].payload,
+				format: 'zugferd',
+				options: { extension: 'xml', includeInput: false },
+			},
+		});
+		const [asXml] = await execute.call(xml, [createMockItem()]);
+		expect(asXml.json.extension).toBe('xml');
+		expect(String(asXml.json.fileName)).toMatch(/_zugferd_[0-9a-f]{8}\.xml$/);
+
+		const pdf = createMockExecuteFunctions({
+			nodeParameters: {
+				invoice: parity.cases[0].payload,
+				format: 'xrechnung',
+				options: { extension: 'pdf' },
+			},
+		});
+		const [asPdf] = await execute.call(pdf, [createMockItem()]);
+		expect(asPdf.json.extension).toBe('pdf');
+	});
+
+	it('emits a failure item for a non-object invoice with continueOnFail', async () => {
+		const fn = createMockExecuteFunctions({
+			nodeParameters: { invoice: 'nope', format: 'zugferd', options: {} },
+			continueOnFail: true,
+		});
+		const [failed] = await execute.call(fn, [createMockItem()]);
+		expect(failed.json.success).toBe(false);
+		expect(String(failed.json.error)).toMatch(/Invoice must be a JSON object/);
+		expect(failed.pairedItem).toEqual({ item: 0 });
+	});
 });

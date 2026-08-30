@@ -24,4 +24,20 @@ describe('normalizeText.operation', () => {
 		expect(out.json.sourceFile).toBeUndefined();
 		expect(out.json.text).toEqual(['a', 'b']);
 	});
+
+	it('routes a failing expression to a failure item with continueOnFail, else throws', async () => {
+		const nodeParameters = {
+			text: () => {
+				throw new Error('Expression failed');
+			},
+			options: {},
+		};
+		const lenient = createMockExecuteFunctions({ nodeParameters, continueOnFail: true });
+		const [failed] = await execute.call(lenient, [createMockItem()]);
+		expect(failed.json).toEqual({ success: false, error: 'Expression failed' });
+		expect(failed.pairedItem).toEqual({ item: 0 });
+
+		const strict = createMockExecuteFunctions({ nodeParameters });
+		await expect(execute.call(strict, [createMockItem()])).rejects.toThrow('Expression failed');
+	});
 });
