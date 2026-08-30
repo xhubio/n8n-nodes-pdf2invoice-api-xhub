@@ -244,3 +244,105 @@ Referenz: A-2`;
 		expect(missingRequired(doc, rules)).toEqual(['invoiceTo']);
 	});
 });
+
+describe('extract — document types, tax breakdown, collection items per rate', () => {
+	const RULES = {
+		version: 1,
+		pageSplit: { mode: 'none' },
+		documentType: {
+			match: [
+				{ type: 'partial', pattern: '^Teilrechnung' },
+				{ type: 'credit_note', pattern: '^Gutschrift' },
+			],
+			invoice: '^Rechnung',
+			default: 'invoice',
+		},
+		fields: {
+			subtotal: { pattern: '^Netto\\s+(?<v>[\\d.,]+) EUR$', transform: 'number-de' },
+		},
+		items: {
+			line: '^(?<description>.+?) (?<quantity>-?\\d+) x (?<unitPrice>[\\d.,]+) (?<netAmount>-?[\\d.,]+) EUR$',
+			exclude: ['^(?:Netto|USt|Brutto)'],
+			collectAs: { description: 'Leistungen laut Anlage', amountField: 'subtotal' },
+		},
+		taxLines: {
+			line: '^USt (?<taxRate>[\\d,]+) % auf (?<netAmount>[\\d.,]+) EUR (?<taxAmount>[\\d.,]+) EUR$',
+		},
+	};
+	const rules = loadRules(RULES);
+
+	it('takes the first matching entry of documentType.match, legacy keys after', () => {
+		// "Rechnungsnummer" matches the legacy invoice pattern on every document — match[] wins by order
+		const text = (label: string) => `${label} Nr. 1\nRechnungsnummer: 1\nNetto 10,00 EUR`;
+		expect(extractDocuments([text('Teilrechnung')], rules)[0].document.type).toBe('partial');
+		expect(extractDocuments([text('Gutschrift')], rules)[0].document.type).toBe('credit_note');
+		expect(extractDocuments([text('Rechnung')], rules)[0].document.type).toBe('invoice');
+		expect(extractDocuments(['Beleg\nNetto 10,00 EUR'], rules)[0].document.type).toBe('invoice');
+	});
+
+	it('reads the tax breakdown as printed and keeps a printed negative quantity', () => {
+		const text = `Rechnung
+Beratung 2 x 100,00 200,00 EUR
+Rücknahme -1 x 50,00 -50,00 EUR
+Netto 150,00 EUR
+USt 19 % auf 100,00 EUR 19,00 EUR
+USt 7 % auf 50,00 EUR 3,50 EUR`;
+		const [d] = extractDocuments([text], rules);
+		expect(d.fields.taxBreakdown).toEqual([
+			{ taxRate: 19, netAmount: 100, taxAmount: 19 },
+			{ taxRate: 7, netAmount: 50, taxAmount: 3.5 },
+		]);
+		const items = d.fields.items as Array<{ quantity: number; netAmount: number }>;
+		expect(items.map((i) => [i.quantity, i.netAmount])).toEqual([
+			[2, 200],
+			[-1, -50],
+		]);
+		expect(d.missing).toEqual([]);
+	});
+
+	it('emits one collection item per tax rate when no item line matches', () => {
+		const text = `Rechnung
+Netto 150,00 EUR
+USt 19 % auf 100,00 EUR 19,00 EUR
+USt 7 % auf 50,00 EUR 3,50 EUR`;
+		const [d] = extractDocuments([text], rules);
+		expect(d.fields.items).toEqual([
+			{
+				position: 1,
+				description: 'Leistungen laut Anlage (19 %)',
+				quantity: 1,
+				unit: null,
+				unitPrice: null,
+				netAmount: 100,
+				taxRate: 19,
+			},
+			{
+				position: 2,
+				description: 'Leistungen laut Anlage (7 %)',
+				quantity: 1,
+				unit: null,
+				unitPrice: null,
+				netAmount: 50,
+				taxRate: 7,
+			},
+		]);
+		expect(d.missing).toEqual([]);
+		expect(d.warnings).toEqual([]);
+	});
+
+	it('falls back to the single collectAs amount and names breakdown rows without a net base', () => {
+		const noNet = loadRules({
+			...RULES,
+			taxLines: { line: '^USt (?<taxRate>[\\d,]+) % (?<taxAmount>[\\d.,]+) EUR$' },
+		});
+		const [one] = extractDocuments(['Rechnung\nNetto 100,00 EUR\nUSt 19 % 19,00 EUR'], noNet);
+		expect(one.fields.taxBreakdown).toEqual([{ taxRate: 19, netAmount: null, taxAmount: 19 }]);
+		expect((one.fields.items as unknown[]).length).toBe(1);
+		expect(one.missing).toEqual([]);
+		const [two] = extractDocuments(
+			['Rechnung\nNetto 150,00 EUR\nUSt 19 % 19,00 EUR\nUSt 7 % 3,50 EUR'],
+			noNet,
+		);
+		expect(two.missing).toEqual(['taxBreakdown[0].netAmount', 'taxBreakdown[1].netAmount']);
+	});
+});

@@ -12,8 +12,12 @@
  * and no buyer reference (BT-10 / BR-DE-15).
  *
  * The numbers are recomputed. What does not add up is reported, not sent.
+ * Tax per rate follows BR-S-09: the tax of a rate is base × rate, never the
+ * sum of line taxes (3 × 33.33 at 19 % is 19.00, the lines say 18.99 — both
+ * are right, the API deliberately does not compare them, neither do we).
  */
 import { type Check } from './checks';
+import { type DocumentType } from './document-types';
 export interface SellerInput {
     name?: string;
     street?: string;
@@ -59,12 +63,14 @@ export interface AssembleDefaults {
     requireBuyerReference: boolean;
     countryCode: string;
     tolerance: number;
+    /** Reason of a document-level allowance when the document prints none (BR-33 wants one). */
+    allowanceReason: string;
 }
 export declare const DEFAULTS: AssembleDefaults;
 export interface AssembleInput {
     fields: Record<string, unknown>;
     /** `auto` (default) reads `fields.documentType`, falls back to the sign of the total. */
-    documentType?: 'auto' | 'invoice' | 'credit_note';
+    documentType?: 'auto' | DocumentType;
     seller: SellerInput;
     /** Customer table keyed by normalised buyer name (lower-case, single spaces). */
     customers?: Record<string, CustomerInput> | null;
@@ -76,7 +82,7 @@ export interface AssembleResult {
     invoice: Record<string, unknown>;
     checks: Check[];
     ok: boolean;
-    documentType: 'invoice' | 'credit_note';
+    documentType: DocumentType;
     customerFound: boolean;
     buyerKey: string | null;
     recipient: string | null;

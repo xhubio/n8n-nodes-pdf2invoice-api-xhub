@@ -77,7 +77,11 @@ describe('assemble — invoice', () => {
 
 	it('reports tax that does not fit the rate', () => {
 		const r2 = assembleInvoice({
-			fields: { ...invoiceFields(), taxAmount: 300 },
+			fields: {
+				...invoiceFields(),
+				taxAmount: 300,
+				taxBreakdown: [{ taxRate: 19, netAmount: null, taxAmount: 300 }],
+			},
 			seller: SELLER,
 			customers: CUSTOMERS,
 		});

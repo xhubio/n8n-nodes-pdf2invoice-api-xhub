@@ -15,6 +15,7 @@ exports.loadRules = loadRules;
  *
  * Deliberately not in v0: column coordinates, multi-column layouts, OCR.
  */
+const document_types_1 = require("./document-types");
 const transforms_de_1 = require("./transforms-de");
 class RulesError extends Error {
     path;
@@ -88,16 +89,42 @@ function compileRules(rules) {
         throw new RulesError('pageSplit.skipWithout', `refers to unknown field "${pageSplit.skipWithout}"`);
     }
     const dt = rules.documentType ?? {};
-    const documentType = {
-        creditNote: dt.creditNote
-            ? compile('documentType.creditNote', dt.creditNote, dt.flags, warnings)
-            : null,
-        invoice: dt.invoice ? compile('documentType.invoice', dt.invoice, dt.flags, warnings) : null,
-        default: dt.default ?? 'invoice',
-    };
-    if (!['invoice', 'credit_note'].includes(documentType.default)) {
-        throw new RulesError('documentType.default', 'must be invoice or credit_note');
+    const match = [];
+    if (dt.match !== undefined) {
+        if (!Array.isArray(dt.match))
+            throw new RulesError('documentType.match', 'must be an array of { type, pattern }');
+        dt.match.forEach((m, i) => {
+            const path = `documentType.match[${i}]`;
+            if (!isRecord(m))
+                throw new RulesError(path, 'must be an object with type and pattern');
+            if (!(0, document_types_1.isDocumentType)(m.type)) {
+                throw new RulesError(`${path}.type`, `unknown document type "${String(m.type)}" (known: ${document_types_1.DOCUMENT_TYPES.join(', ')})`);
+            }
+            const flags = typeof m.flags === 'string' ? m.flags : dt.flags;
+            match.push({
+                type: m.type,
+                regex: compile(`${path}.pattern`, m.pattern, flags, warnings),
+            });
+        });
     }
+    // legacy shorthands keep their order (invoice before creditNote), after `match`
+    if (dt.invoice) {
+        match.push({
+            type: 'invoice',
+            regex: compile('documentType.invoice', dt.invoice, dt.flags, warnings),
+        });
+    }
+    if (dt.creditNote) {
+        match.push({
+            type: 'credit_note',
+            regex: compile('documentType.creditNote', dt.creditNote, dt.flags, warnings),
+        });
+    }
+    const dtDefault = dt.default ?? 'invoice';
+    if (!(0, document_types_1.isDocumentType)(dtDefault)) {
+        throw new RulesError('documentType.default', `must be one of ${document_types_1.DOCUMENT_TYPES.join(', ')}`);
+    }
+    const documentType = { match, default: dtDefault };
     const fields = Object.entries(rules.fields).map(([name, rule]) => {
         const path = `fields.${name}`;
         if (!isRecord(rule))
@@ -168,6 +195,20 @@ function compileRules(rules) {
             collectAs: it.collectAs ?? null,
         };
     }
+    let taxLines = null;
+    if (rules.taxLines) {
+        const tl = rules.taxLines;
+        if (!isRecord(tl) || typeof tl.line !== 'string')
+            throw new RulesError('taxLines.line', 'required pattern with named groups taxRate and taxAmount');
+        for (const group of ['taxRate', 'taxAmount']) {
+            if (!tl.line.includes(`(?<${group}>`))
+                throw new RulesError('taxLines.line', `must contain the named group (?<${group}>…)`);
+        }
+        taxLines = {
+            line: compile('taxLines.line', tl.line, tl.flags, warnings),
+            exclude: (tl.exclude ?? []).map((p, i) => compile(`taxLines.exclude[${i}]`, p, tl.flags, warnings)),
+        };
+    }
     let notes = null;
     if (rules.notes) {
         const n = rules.notes;
@@ -184,7 +225,17 @@ function compileRules(rules) {
                 : null,
         };
     }
-    return { source: rules, pageSplit, documentType, fields, blocks, items, notes, warnings };
+    return {
+        source: rules,
+        pageSplit,
+        documentType,
+        fields,
+        blocks,
+        items,
+        taxLines,
+        notes,
+        warnings,
+    };
 }
 /** Parse + compile in one step. */
 function loadRules(input) {

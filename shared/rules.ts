@@ -9,6 +9,7 @@
  *
  * Deliberately not in v0: column coordinates, multi-column layouts, OCR.
  */
+import { DOCUMENT_TYPES, type DocumentType, isDocumentType } from './document-types';
 import { TRANSFORM_NAMES, type TransformName } from './transforms-de';
 
 export type Occurrence = 'first' | 'last';
@@ -78,12 +79,33 @@ export interface PageSplitRule {
 	flags?: string;
 }
 
+export interface DocumentTypeMatch {
+	type: DocumentType;
+	/** Line pattern; the unit is of `type` when any line matches. */
+	pattern: string;
+	flags?: string;
+}
+
 export interface DocumentTypeRule {
-	/** A unit matching this (line-wise) is a credit note. */
+	/**
+	 * Ordered: entries are tried in sequence over all lines, the first entry
+	 * with a match wins — put specific labels (Teilrechnung) before generic
+	 * ones (Rechnung). The legacy keys below are tried after `match`.
+	 */
+	match?: DocumentTypeMatch[];
+	/** Legacy shorthand: a unit matching this (line-wise) is a credit note. */
 	creditNote?: string;
-	/** A unit matching this is an invoice (wins over `creditNote` when both match). */
+	/** Legacy shorthand: a unit matching this is an invoice (wins over `creditNote`). */
 	invoice?: string;
-	default?: 'invoice' | 'credit_note';
+	default?: DocumentType;
+	flags?: string;
+}
+
+export interface TaxLinesRule {
+	/** Line pattern with named groups: taxRate and taxAmount (required), netAmount. */
+	line: string;
+	/** Lines matching any of these are never tax lines. */
+	exclude?: string[];
 	flags?: string;
 }
 
@@ -95,6 +117,8 @@ export interface Rules {
 	fields: Record<string, FieldRule>;
 	blocks?: Record<string, BlockRule>;
 	items?: ItemsRule;
+	/** Printed VAT breakdown lines ("USt 19 % … 389,50 EUR") → `fields.taxBreakdown`. */
+	taxLines?: TaxLinesRule;
 	notes?: NotesRule;
 }
 
@@ -141,6 +165,16 @@ export interface CompiledNotes {
 	between: { start: RegExp; end: RegExp; maxLines: number } | null;
 }
 
+export interface CompiledDocumentTypeMatch {
+	type: DocumentType;
+	regex: RegExp;
+}
+
+export interface CompiledTaxLines {
+	line: RegExp;
+	exclude: RegExp[];
+}
+
 export interface CompiledRules {
 	source: Rules;
 	pageSplit: {
@@ -149,13 +183,14 @@ export interface CompiledRules {
 		skipWithout: string | null;
 	};
 	documentType: {
-		creditNote: RegExp | null;
-		invoice: RegExp | null;
-		default: 'invoice' | 'credit_note';
+		/** In priority order; the legacy `invoice`/`creditNote` patterns come last. */
+		match: CompiledDocumentTypeMatch[];
+		default: DocumentType;
 	};
 	fields: CompiledField[];
 	blocks: CompiledBlock[];
 	items: CompiledItems | null;
+	taxLines: CompiledTaxLines | null;
 	notes: CompiledNotes | null;
 	/** Patterns that only compiled without the `u` flag (kept as information for the caller). */
 	warnings: string[];
@@ -236,16 +271,44 @@ export function compileRules(rules: Rules): CompiledRules {
 	}
 
 	const dt = rules.documentType ?? {};
-	const documentType = {
-		creditNote: dt.creditNote
-			? compile('documentType.creditNote', dt.creditNote, dt.flags, warnings)
-			: null,
-		invoice: dt.invoice ? compile('documentType.invoice', dt.invoice, dt.flags, warnings) : null,
-		default: dt.default ?? 'invoice',
-	};
-	if (!['invoice', 'credit_note'].includes(documentType.default)) {
-		throw new RulesError('documentType.default', 'must be invoice or credit_note');
+	const match: CompiledDocumentTypeMatch[] = [];
+	if (dt.match !== undefined) {
+		if (!Array.isArray(dt.match))
+			throw new RulesError('documentType.match', 'must be an array of { type, pattern }');
+		dt.match.forEach((m, i) => {
+			const path = `documentType.match[${i}]`;
+			if (!isRecord(m)) throw new RulesError(path, 'must be an object with type and pattern');
+			if (!isDocumentType(m.type)) {
+				throw new RulesError(
+					`${path}.type`,
+					`unknown document type "${String(m.type)}" (known: ${DOCUMENT_TYPES.join(', ')})`,
+				);
+			}
+			const flags = typeof m.flags === 'string' ? m.flags : dt.flags;
+			match.push({
+				type: m.type,
+				regex: compile(`${path}.pattern`, m.pattern as string, flags, warnings),
+			});
+		});
 	}
+	// legacy shorthands keep their order (invoice before creditNote), after `match`
+	if (dt.invoice) {
+		match.push({
+			type: 'invoice',
+			regex: compile('documentType.invoice', dt.invoice, dt.flags, warnings),
+		});
+	}
+	if (dt.creditNote) {
+		match.push({
+			type: 'credit_note',
+			regex: compile('documentType.creditNote', dt.creditNote, dt.flags, warnings),
+		});
+	}
+	const dtDefault = dt.default ?? 'invoice';
+	if (!isDocumentType(dtDefault)) {
+		throw new RulesError('documentType.default', `must be one of ${DOCUMENT_TYPES.join(', ')}`);
+	}
+	const documentType = { match, default: dtDefault };
 
 	const fields: CompiledField[] = Object.entries(rules.fields).map(([name, rule]) => {
 		const path = `fields.${name}`;
@@ -331,6 +394,26 @@ export function compileRules(rules: Rules): CompiledRules {
 		};
 	}
 
+	let taxLines: CompiledTaxLines | null = null;
+	if (rules.taxLines) {
+		const tl = rules.taxLines;
+		if (!isRecord(tl) || typeof tl.line !== 'string')
+			throw new RulesError(
+				'taxLines.line',
+				'required pattern with named groups taxRate and taxAmount',
+			);
+		for (const group of ['taxRate', 'taxAmount']) {
+			if (!tl.line.includes(`(?<${group}>`))
+				throw new RulesError('taxLines.line', `must contain the named group (?<${group}>…)`);
+		}
+		taxLines = {
+			line: compile('taxLines.line', tl.line, tl.flags, warnings),
+			exclude: (tl.exclude ?? []).map((p, i) =>
+				compile(`taxLines.exclude[${i}]`, p, tl.flags, warnings),
+			),
+		};
+	}
+
 	let notes: CompiledNotes | null = null;
 	if (rules.notes) {
 		const n = rules.notes;
@@ -347,7 +430,17 @@ export function compileRules(rules: Rules): CompiledRules {
 		};
 	}
 
-	return { source: rules, pageSplit, documentType, fields, blocks, items, notes, warnings };
+	return {
+		source: rules,
+		pageSplit,
+		documentType,
+		fields,
+		blocks,
+		items,
+		taxLines,
+		notes,
+		warnings,
+	};
 }
 
 /** Parse + compile in one step. */

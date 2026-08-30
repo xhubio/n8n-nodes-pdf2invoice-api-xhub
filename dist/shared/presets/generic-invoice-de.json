@@ -33,6 +33,10 @@
 			"pattern": "(?:USt-?IdNr\\.?|VAT[- ]?ID|VAT\\s*No\\.?)\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
 			"transform": "vat-id"
 		},
+		"servicePeriod": {
+			"pattern": "^(?:Leistungszeitraum|Leistungsdatum|Service\\s*period|Service\\s*date)\\s*:?\\s*(?<v>.+)$",
+			"transform": "period-de"
+		},
 		"subtotal": {
 			"pattern": "^(?:Nettobetrag|Netto(?:summe)?|Zwischensumme|Net\\s*(?:total|amount)|Subtotal)\\s*:?\\s*(?:EUR\\s*)?(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
 			"transform": "number-de"
@@ -65,6 +69,9 @@
 			"^(?:Nettobetrag|Netto|Zwischensumme|USt|MwSt|Umsatzsteuer|Gesamt|Rechnungsbetrag|Brutto|Total|Net\\s|Subtotal|VAT|Gross|Amount\\s*due|Payable|Zahlbar|F(?:ä|ae)llig|\\+)"
 		],
 		"collectAs": null
+	},
+	"taxLines": {
+		"line": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer|VAT)\\s*(?<taxRate>[\\d,]+)\\s*%\\s*:?\\s*(?:EUR\\s*)?(?<taxAmount>-?[\\d.,]+)\\s*(?:EUR|€)?$"
 	},
 	"notes": {
 		"lines": "^(?:Leistungszeitraum|Referenz|Kundennummer|Ihre Zeichen|Service\\s*period|Reference|Customer\\s*(?:No\\.?|number))\\s*:"

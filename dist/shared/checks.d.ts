@@ -8,6 +8,8 @@ export declare const CHECK: {
     readonly BUYER_UNKNOWN: "PDF2INV_BUYER_UNKNOWN";
     readonly BUYER_ADDRESS_INCOMPLETE: "PDF2INV_BUYER_ADDRESS_INCOMPLETE";
     readonly BUYER_REFERENCE_MISSING: "PDF2INV_BUYER_REFERENCE_MISSING";
+    /** Credit note or correction without the number of the invoice it refers to (BT-25). Warning. */
+    readonly REFERENCE_MISSING: "PDF2INV_REFERENCE_MISSING";
     readonly DOCUMENT_TYPE_AMBIGUOUS: "PDF2INV_DOCUMENT_TYPE_AMBIGUOUS";
     readonly DEFAULT_APPLIED: "PDF2INV_DEFAULT_APPLIED";
 };

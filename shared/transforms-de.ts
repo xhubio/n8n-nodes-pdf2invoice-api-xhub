@@ -119,6 +119,51 @@ export function parseDateDe(value: unknown): string | null {
 	return null;
 }
 
+export interface Period {
+	start: string;
+	end: string;
+}
+
+const DATE_TOKEN =
+	/\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\.?\s*[A-Za-zÄÖÜäöü]+\.?\s*\d{4}/g;
+const RANGE_SEPARATOR = /(?:^|\s)(?:-|–|—|bis|to)(?=\s|$)/i;
+
+function monthPeriod(year: number, month: number): Period | null {
+	if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+	const mm = String(month).padStart(2, '0');
+	const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(days).padStart(2, '0')}` };
+}
+
+/**
+ * "01.07.2026 – 31.07.2026" · "1. Juli 2026 bis 31. Juli 2026" · "Juli 2026" ·
+ * "07/2026" · "07.2026" · "2026-07" → { start, end }. A single date is a
+ * one-day period. A separator without a second date (pdf.js broke the line)
+ * yields null — the end is never guessed.
+ */
+export function parsePeriodDe(value: unknown): Period | null {
+	if (value === null || value === undefined) return null;
+	const str = String(value).trim();
+	if (!str) return null;
+	const tokens = str.match(DATE_TOKEN) ?? [];
+	const dates = tokens.map(parseDateDe).filter((d): d is string => d !== null);
+	if (dates.length >= 2) return { start: dates[0], end: dates[1] };
+	if (dates.length === 1) {
+		const rest = tokens.reduce((s, t) => s.replace(t, ' '), str);
+		return RANGE_SEPARATOR.test(rest) ? null : { start: dates[0], end: dates[0] };
+	}
+	let m = str.match(/^([A-Za-zÄÖÜäöü]+)\.?\s+(\d{4})$/);
+	if (m) {
+		const month = MONTHS[m[1].toLowerCase()];
+		return month ? monthPeriod(Number(m[2]), month) : null;
+	}
+	m = str.match(/^(\d{1,2})[./](\d{4})$/);
+	if (m) return monthPeriod(Number(m[2]), Number(m[1]));
+	m = str.match(/^(\d{4})-(\d{1,2})$/);
+	if (m) return monthPeriod(Number(m[1]), Number(m[2]));
+	return null;
+}
+
 /** "DE 123 456 789" → "DE123456789"; anything that is not a VAT id shape → null. */
 export function normalizeVatId(value: unknown): string | null {
 	const s = idValue(value)?.toUpperCase() ?? null;
@@ -174,13 +219,22 @@ export function addressFromLines(lines: unknown, defaultCountry = 'DE'): Address
 }
 
 export type TransformName =
-	'text' | 'id' | 'number-de' | 'date-de' | 'vat-id' | 'iban' | 'address-de' | 'lines';
+	| 'text'
+	| 'id'
+	| 'number-de'
+	| 'date-de'
+	| 'period-de'
+	| 'vat-id'
+	| 'iban'
+	| 'address-de'
+	| 'lines';
 
 export const TRANSFORM_NAMES: TransformName[] = [
 	'text',
 	'id',
 	'number-de',
 	'date-de',
+	'period-de',
 	'vat-id',
 	'iban',
 	'address-de',
@@ -198,6 +252,8 @@ export function applyTransform(name: TransformName | undefined, value: string | 
 			return parseNumberDe(Array.isArray(value) ? value.join(' ') : value);
 		case 'date-de':
 			return parseDateDe(Array.isArray(value) ? value.join(' ') : value);
+		case 'period-de':
+			return parsePeriodDe(Array.isArray(value) ? value.join(' ') : value);
 		case 'vat-id':
 			return normalizeVatId(Array.isArray(value) ? value.join(' ') : value);
 		case 'iban':

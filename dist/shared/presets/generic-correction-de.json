@@ -1,0 +1,86 @@
+{
+	"version": 1,
+	"locale": "de-DE",
+	"pageSplit": { "mode": "perPage", "skipWithout": "invoiceNumber" },
+	"documentType": {
+		"match": [
+			{
+				"type": "correction",
+				"pattern": "^(?:Rechnungskorrektur|Korrekturrechnung|Korrigierte\\s+Rechnung)"
+			},
+			{ "type": "credit_note", "pattern": "^(?:Storno(?:rechnung)?|Gutschrift)" }
+		],
+		"default": "correction"
+	},
+	"fields": {
+		"invoiceNumber": {
+			"pattern": "^(?:Rechnungskorrektur|Korrekturrechnung|Korrigierte\\s+Rechnung|Storno(?:rechnung)?|Gutschrift)(?:s-?(?:Nr\\.?|nummer)|\\s*Nr\\.?)?\\s*:\\s*(?<v>\\S.*)$",
+			"transform": "id",
+			"required": true
+		},
+		"issueDate": {
+			"pattern": "^(?:Datum|Rechnungsdatum|Korrekturdatum|Stornodatum)\\s*:\\s*(?<v>.+)$",
+			"transform": "date-de",
+			"required": true
+		},
+		"referencedInvoiceNumber": {
+			"pattern": "^(?:zu|zur|für|storniert|korrigiert|ersetzt)\\s+Rechnung(?:\\s*(?:Nr\\.?|nummer))?\\s*:?\\s*(?<v>\\S+)",
+			"transform": "id",
+			"required": true
+		},
+		"referencedInvoiceDate": {
+			"pattern": "^(?:zu|zur|für|storniert|korrigiert|ersetzt)\\s+Rechnung(?:\\s*(?:Nr\\.?|nummer))?\\s*:?\\s*\\S+\\s+vom\\s+(?<v>\\d{1,2}\\.\\d{1,2}\\.\\d{4}|\\d{1,2}\\.?\\s*[A-Za-zÄÖÜäöü]+\\.?\\s*\\d{4})",
+			"transform": "date-de"
+		},
+		"dueDate": {
+			"pattern": "(?:Fällig(?:keit)?(?:\\s*bis)?(?:\\s*zum)?|Zahlbar\\s*bis)\\s*:?\\s*(?<v>\\d{1,2}\\.\\s*[A-Za-zÄÖÜäöü]+\\.?\\s*\\d{4}|\\d{1,2}\\.\\d{1,2}\\.\\d{4})",
+			"transform": "date-de"
+		},
+		"orderNumber": {
+			"pattern": "^(?:Bestell(?:-?nummer|ung)|Auftrag(?:s-?nummer)?)\\s*:\\s*(?<v>\\S+)",
+			"transform": "id"
+		},
+		"sellerVatId": {
+			"pattern": "(?:USt-?IdNr\\.?)\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
+			"transform": "vat-id"
+		},
+		"subtotal": {
+			"pattern": "^(?:Nettobetrag|Netto(?:summe)?|Zwischensumme)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"taxRate": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*(?<v>[\\d,]+)\\s*%",
+			"transform": "number-de"
+		},
+		"taxAmount": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*[\\d,]+\\s*%\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"total": {
+			"pattern": "^(?:Gesamtbetrag|Gesamt(?:summe)?|Rechnungsbetrag|Korrekturbetrag|Stornobetrag|Brutto(?:betrag)?)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de",
+			"required": true
+		}
+	},
+	"blocks": {
+		"buyerAddress": {
+			"start": "^(?:Rechnungsempfänger|Rechnungsanschrift|Rechnung\\s+an|Empfänger)\\s*:?$",
+			"end": "^(?:Rechnungskorrektur|Korrektur|Korrigierte|Storno|Gutschrift|Datum|zu\\s+Rechnung|Bestell|Auftrag|Kundennummer|Kunden-?Nr|Sehr geehrte)",
+			"maxLines": 6,
+			"transform": "address-de"
+		}
+	},
+	"items": {
+		"line": "^(?<description>.+?)\\s+(?:(?<quantity>-?\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(?<unitPrice>-?[\\d.,]+)\\s+)?(?<netAmount>-?\\d[\\d.]*,\\d{2})\\s*(?:EUR|€)$",
+		"exclude": [
+			"^(?:Nettobetrag|Netto|Zwischensumme|USt|MwSt|Umsatzsteuer|Gesamt|Rechnungsbetrag|Korrekturbetrag|Stornobetrag|Brutto|Zahlbar|F(?:ä|ae)llig|\\+)"
+		],
+		"collectAs": null
+	},
+	"taxLines": {
+		"line": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*(?<taxRate>[\\d,]+)\\s*%\\s*:?\\s*(?<taxAmount>-?[\\d.,]+)\\s*(?:EUR|€)?$"
+	},
+	"notes": {
+		"lines": "^(?:Grund|Korrekturgrund|Stornogrund|Referenz|Kundennummer)\\s*:"
+	}
+}

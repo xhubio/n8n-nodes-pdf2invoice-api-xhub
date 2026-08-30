@@ -12,6 +12,7 @@ import {
 	type SellerInput,
 	assembleInvoice,
 } from '../../../shared/assemble';
+import type { DocumentType } from '../../../shared/document-types';
 import { failureItem, isRecord, readJsonParam, requireObject } from '../../../shared/params';
 
 export const description: INodeProperties[] = [
@@ -34,8 +35,37 @@ export const description: INodeProperties[] = [
 				value: 'auto',
 				description: 'From the fields (documentType), else from the sign of the total',
 			},
-			{ name: 'Credit Note', value: 'credit_note' },
-			{ name: 'Invoice', value: 'invoice' },
+			{
+				name: 'Correction',
+				value: 'correction',
+				description: 'Corrected invoice replacing an earlier one (384) — amounts as printed',
+			},
+			{
+				name: 'Credit Note',
+				value: 'credit_note',
+				description: 'Credit note (381) — positive amounts, the type carries the sign',
+			},
+			{
+				name: 'Final Invoice (Construction)',
+				value: 'final_construction',
+				description: 'Schlussrechnung nach VOB (877)',
+			},
+			{ name: 'Invoice', value: 'invoice', description: 'Invoice (380)' },
+			{
+				name: 'Partial Final Invoice (Construction)',
+				value: 'partial_final_construction',
+				description: 'Teilschlussrechnung nach VOB (876)',
+			},
+			{
+				name: 'Partial Invoice',
+				value: 'partial',
+				description: 'Partial invoice for a delivered instalment (326)',
+			},
+			{
+				name: 'Partial Invoice (Construction)',
+				value: 'partial_construction',
+				description: 'Abschlagsrechnung nach VOB (875)',
+			},
 		],
 		default: 'auto',
 		displayOptions: { show: { operation: ['assembleInvoice'] } },
@@ -95,6 +125,14 @@ export const description: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: { operation: ['assembleInvoice'] } },
 		options: [
+			{
+				displayName: 'Allowance Reason',
+				name: 'allowanceReason',
+				type: 'string',
+				default: 'Allowance as stated on the document',
+				description:
+					'Reason of a document-level allowance when the document prints none (BT-97; BR-33 requires one)',
+			},
 			{
 				displayName: 'Country Code',
 				name: 'countryCode',
@@ -210,7 +248,7 @@ export async function execute(
 				i,
 			) as SellerInput;
 			const documentType = this.getNodeParameter('documentType', i, 'auto') as
-				'auto' | 'invoice' | 'credit_note';
+				'auto' | DocumentType;
 			const buyerSource = this.getNodeParameter('buyerSource', i, 'customers') as string;
 			const defaults = this.getNodeParameter('defaults', i, {}) as Partial<AssembleDefaults>;
 			const options = this.getNodeParameter('options', i, {}) as IDataObject;

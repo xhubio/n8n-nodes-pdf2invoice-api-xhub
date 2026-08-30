@@ -80,7 +80,7 @@ function readBlock(lines, start, end, maxLines) {
     }
     return out;
 }
-function readItems(lines, rules, fields) {
+function readItems(lines, rules, fields, breakdown) {
     const it = rules.items;
     if (!it)
         return [];
@@ -99,7 +99,8 @@ function readItems(lines, rules, fields) {
         items.push({
             position: items.length + 1,
             description: (0, transforms_de_1.textValue)(g.description)?.replace(/[,;:]$/, '') ?? `Item ${items.length + 1}`,
-            quantity: quantity && quantity > 0 ? quantity : 1,
+            // a printed negative quantity stays negative — the sign of a return line belongs to the quantity (BR-27)
+            quantity: quantity ? quantity : 1,
             unit: (0, transforms_de_1.textValue)(g.unit) ?? null,
             unitPrice: g.unitPrice !== undefined ? (0, transforms_de_1.parseNumberDe)(g.unitPrice) : null,
             netAmount,
@@ -107,6 +108,22 @@ function readItems(lines, rules, fields) {
         });
     }
     if (!items.length && it.collectAs) {
+        // a printed VAT breakdown with net bases → one collection item per rate (BR-S-08 wants lines per rate)
+        const perRate = breakdown.filter((b) => b.netAmount !== null);
+        if (perRate.length) {
+            for (const b of perRate) {
+                items.push({
+                    position: items.length + 1,
+                    description: `${it.collectAs.description} (${b.taxRate} %)`,
+                    quantity: 1,
+                    unit: null,
+                    unitPrice: null,
+                    netAmount: b.netAmount,
+                    taxRate: b.taxRate,
+                });
+            }
+            return items;
+        }
         const amount = fields[it.collectAs.amountField];
         if (typeof amount === 'number') {
             items.push({
@@ -122,6 +139,30 @@ function readItems(lines, rules, fields) {
     }
     return items;
 }
+/** Printed VAT lines as they stand; merging per rate is Assemble's job. */
+function readTaxLines(lines, rules) {
+    const tl = rules.taxLines;
+    if (!tl)
+        return [];
+    const out = [];
+    for (const line of lines) {
+        if (tl.exclude.some((re) => re.test(line)))
+            continue;
+        const m = line.match(tl.line);
+        if (!m?.groups)
+            continue;
+        const taxRate = (0, transforms_de_1.parseNumberDe)(m.groups.taxRate);
+        const taxAmount = (0, transforms_de_1.parseNumberDe)(m.groups.taxAmount);
+        if (taxRate === null || taxAmount === null)
+            continue;
+        out.push({
+            taxRate,
+            netAmount: m.groups.netAmount !== undefined ? (0, transforms_de_1.parseNumberDe)(m.groups.netAmount) : null,
+            taxAmount,
+        });
+    }
+    return out;
+}
 function readNotes(lines, rules) {
     const n = rules.notes;
     if (!n)
@@ -136,13 +177,13 @@ function readNotes(lines, rules) {
     }
     return null;
 }
+/** Pattern priority: the first `match` entry with a matching line wins, whatever the line order. */
 function detectType(lines, rules) {
-    const { creditNote, invoice, default: fallback } = rules.documentType;
-    if (invoice && lines.some((l) => invoice.test(l)))
-        return 'invoice';
-    if (creditNote && lines.some((l) => creditNote.test(l)))
-        return 'credit_note';
-    return fallback;
+    for (const m of rules.documentType.match) {
+        if (lines.some((l) => m.regex.test(l)))
+            return m.type;
+    }
+    return rules.documentType.default;
 }
 /** Names of the fields and blocks marked `required`. */
 function requiredNames(rules) {
@@ -176,11 +217,22 @@ function extractDocuments(pages, rules) {
             }
             fields[block.name] = block.transform === 'lines' ? raw : (0, transforms_de_1.applyTransform)(block.transform, raw);
         }
-        const items = readItems(lines, rules, fields);
+        const breakdown = readTaxLines(lines, rules);
+        if (rules.taxLines)
+            fields.taxBreakdown = breakdown;
+        const items = readItems(lines, rules, fields, breakdown);
         if (rules.items) {
             fields.items = items;
             if (!items.length)
                 warnings.push('No line items matched items.line and no collectAs amount was available.');
+        }
+        // two or more printed rates, a row without net base and no line at that rate:
+        // the tax summary cannot be built from it — say which row, do not derive net from tax
+        if (breakdown.length >= 2) {
+            breakdown.forEach((b, i) => {
+                if (b.netAmount === null && !items.some((p) => p.taxRate === b.taxRate))
+                    missing.push(`taxBreakdown[${i}].netAmount`);
+            });
         }
         const notes = readNotes(lines, rules);
         if (rules.notes)

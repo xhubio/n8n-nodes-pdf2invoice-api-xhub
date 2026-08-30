@@ -6,6 +6,7 @@
  * text in, same result out, nothing to pay per document, no external
  * service. A rule that cannot find a field returns `null`. It never guesses.
  */
+import type { DocumentType } from './document-types';
 import type { CompiledRules } from './rules';
 export interface ExtractedItem {
     position: number;
@@ -17,13 +18,19 @@ export interface ExtractedItem {
     netAmount: number | null;
     taxRate: number | null;
 }
+/** One printed VAT line — rate, net base (when printed) and tax — as on the document. */
+export interface TaxBreakdownLine {
+    taxRate: number;
+    netAmount: number | null;
+    taxAmount: number;
+}
 export interface ExtractedDocument {
     document: {
         /** 1-based index of the document within the input. */
         index: number;
         /** 1-based page range [from, to]. */
         pageRange: [number, number];
-        type: 'invoice' | 'credit_note';
+        type: DocumentType;
     };
     /** Field values by rule name; blocks and `items`/`notes` land here as well. */
     fields: Record<string, unknown>;

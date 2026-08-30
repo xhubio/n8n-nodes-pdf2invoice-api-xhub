@@ -35,6 +35,12 @@ export const description: INodeProperties[] = [
 				description: 'A rule set JSON of your own (see docs/RULES.md)',
 			},
 			{
+				name: 'Generic Correction (DE)',
+				value: 'generic-correction-de',
+				description:
+					'Example layout: corrected invoice (384) with the referenced invoice; a Storno lands as credit note (381)',
+			},
+			{
 				name: 'Generic Credit Note (DE)',
 				value: 'generic-credit-note-de',
 				description: 'Example layout: credit note with reduced VAT and a single collection item',
@@ -43,6 +49,12 @@ export const description: INodeProperties[] = [
 				name: 'Generic Invoice (DE)',
 				value: 'generic-invoice-de',
 				description: 'Example layout: label/value invoice with one line item per line',
+			},
+			{
+				name: 'Generic Partial Invoice (DE)',
+				value: 'generic-partial-invoice-de',
+				description:
+					'Example layout: partial invoice (326) with prepaid instalments and amount due; construction codes 875-877 go into documentType.match',
 			},
 		],
 		default: 'generic-invoice-de',

@@ -6,6 +6,7 @@
  * text in, same result out, nothing to pay per document, no external
  * service. A rule that cannot find a field returns `null`. It never guesses.
  */
+import type { DocumentType } from './document-types';
 import type { CompiledField, CompiledRules } from './rules';
 import { applyTransform, parseNumberDe, textValue } from './transforms-de';
 
@@ -20,13 +21,20 @@ export interface ExtractedItem {
 	taxRate: number | null;
 }
 
+/** One printed VAT line — rate, net base (when printed) and tax — as on the document. */
+export interface TaxBreakdownLine {
+	taxRate: number;
+	netAmount: number | null;
+	taxAmount: number;
+}
+
 export interface ExtractedDocument {
 	document: {
 		/** 1-based index of the document within the input. */
 		index: number;
 		/** 1-based page range [from, to]. */
 		pageRange: [number, number];
-		type: 'invoice' | 'credit_note';
+		type: DocumentType;
 	};
 	/** Field values by rule name; blocks and `items`/`notes` land here as well. */
 	fields: Record<string, unknown>;
@@ -123,6 +131,7 @@ function readItems(
 	lines: string[],
 	rules: CompiledRules,
 	fields: Record<string, unknown>,
+	breakdown: TaxBreakdownLine[],
 ): ExtractedItem[] {
 	const it = rules.items;
 	if (!it) return [];
@@ -138,7 +147,8 @@ function readItems(
 		items.push({
 			position: items.length + 1,
 			description: textValue(g.description)?.replace(/[,;:]$/, '') ?? `Item ${items.length + 1}`,
-			quantity: quantity && quantity > 0 ? quantity : 1,
+			// a printed negative quantity stays negative — the sign of a return line belongs to the quantity (BR-27)
+			quantity: quantity ? quantity : 1,
 			unit: textValue(g.unit) ?? null,
 			unitPrice: g.unitPrice !== undefined ? parseNumberDe(g.unitPrice) : null,
 			netAmount,
@@ -146,6 +156,22 @@ function readItems(
 		});
 	}
 	if (!items.length && it.collectAs) {
+		// a printed VAT breakdown with net bases → one collection item per rate (BR-S-08 wants lines per rate)
+		const perRate = breakdown.filter((b) => b.netAmount !== null);
+		if (perRate.length) {
+			for (const b of perRate) {
+				items.push({
+					position: items.length + 1,
+					description: `${it.collectAs.description} (${b.taxRate} %)`,
+					quantity: 1,
+					unit: null,
+					unitPrice: null,
+					netAmount: b.netAmount,
+					taxRate: b.taxRate,
+				});
+			}
+			return items;
+		}
 		const amount = fields[it.collectAs.amountField];
 		if (typeof amount === 'number') {
 			items.push({
@@ -162,6 +188,27 @@ function readItems(
 	return items;
 }
 
+/** Printed VAT lines as they stand; merging per rate is Assemble's job. */
+function readTaxLines(lines: string[], rules: CompiledRules): TaxBreakdownLine[] {
+	const tl = rules.taxLines;
+	if (!tl) return [];
+	const out: TaxBreakdownLine[] = [];
+	for (const line of lines) {
+		if (tl.exclude.some((re) => re.test(line))) continue;
+		const m = line.match(tl.line);
+		if (!m?.groups) continue;
+		const taxRate = parseNumberDe(m.groups.taxRate);
+		const taxAmount = parseNumberDe(m.groups.taxAmount);
+		if (taxRate === null || taxAmount === null) continue;
+		out.push({
+			taxRate,
+			netAmount: m.groups.netAmount !== undefined ? parseNumberDe(m.groups.netAmount) : null,
+			taxAmount,
+		});
+	}
+	return out;
+}
+
 function readNotes(lines: string[], rules: CompiledRules): string | null {
 	const n = rules.notes;
 	if (!n) return null;
@@ -176,11 +223,12 @@ function readNotes(lines: string[], rules: CompiledRules): string | null {
 	return null;
 }
 
-function detectType(lines: string[], rules: CompiledRules): 'invoice' | 'credit_note' {
-	const { creditNote, invoice, default: fallback } = rules.documentType;
-	if (invoice && lines.some((l) => invoice.test(l))) return 'invoice';
-	if (creditNote && lines.some((l) => creditNote.test(l))) return 'credit_note';
-	return fallback;
+/** Pattern priority: the first `match` entry with a matching line wins, whatever the line order. */
+function detectType(lines: string[], rules: CompiledRules): DocumentType {
+	for (const m of rules.documentType.match) {
+		if (lines.some((l) => m.regex.test(l))) return m.type;
+	}
+	return rules.documentType.default;
 }
 
 /** Names of the fields and blocks marked `required`. */
@@ -219,11 +267,22 @@ export function extractDocuments(pages: string[], rules: CompiledRules): Extract
 			fields[block.name] = block.transform === 'lines' ? raw : applyTransform(block.transform, raw);
 		}
 
-		const items = readItems(lines, rules, fields);
+		const breakdown = readTaxLines(lines, rules);
+		if (rules.taxLines) fields.taxBreakdown = breakdown;
+
+		const items = readItems(lines, rules, fields, breakdown);
 		if (rules.items) {
 			fields.items = items;
 			if (!items.length)
 				warnings.push('No line items matched items.line and no collectAs amount was available.');
+		}
+		// two or more printed rates, a row without net base and no line at that rate:
+		// the tax summary cannot be built from it — say which row, do not derive net from tax
+		if (breakdown.length >= 2) {
+			breakdown.forEach((b, i) => {
+				if (b.netAmount === null && !items.some((p) => p.taxRate === b.taxRate))
+					missing.push(`taxBreakdown[${i}].netAmount`);
+			});
 		}
 		const notes = readNotes(lines, rules);
 		if (rules.notes) fields.notes = notes;

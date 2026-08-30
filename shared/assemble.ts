@@ -12,9 +12,13 @@
  * and no buyer reference (BT-10 / BR-DE-15).
  *
  * The numbers are recomputed. What does not add up is reported, not sent.
+ * Tax per rate follows BR-S-09: the tax of a rate is base × rate, never the
+ * sum of line taxes (3 × 33.33 at 19 % is 19.00, the lines say 18.99 — both
+ * are right, the API deliberately does not compare them, neither do we).
  */
 import { CHECK, Checks, type Check } from './checks';
-import type { ExtractedItem } from './extract';
+import { type DocumentType, isDocumentType } from './document-types';
+import type { ExtractedItem, TaxBreakdownLine } from './extract';
 import {
 	type Address,
 	addressFromLines,
@@ -63,6 +67,8 @@ export interface AssembleDefaults {
 	requireBuyerReference: boolean;
 	countryCode: string;
 	tolerance: number;
+	/** Reason of a document-level allowance when the document prints none (BR-33 wants one). */
+	allowanceReason: string;
 }
 
 export const DEFAULTS: AssembleDefaults = {
@@ -76,12 +82,13 @@ export const DEFAULTS: AssembleDefaults = {
 	requireBuyerReference: true,
 	countryCode: 'DE',
 	tolerance: 0.02,
+	allowanceReason: 'Allowance as stated on the document',
 };
 
 export interface AssembleInput {
 	fields: Record<string, unknown>;
 	/** `auto` (default) reads `fields.documentType`, falls back to the sign of the total. */
-	documentType?: 'auto' | 'invoice' | 'credit_note';
+	documentType?: 'auto' | DocumentType;
 	seller: SellerInput;
 	/** Customer table keyed by normalised buyer name (lower-case, single spaces). */
 	customers?: Record<string, CustomerInput> | null;
@@ -94,7 +101,7 @@ export interface AssembleResult {
 	invoice: Record<string, unknown>;
 	checks: Check[];
 	ok: boolean;
-	documentType: 'invoice' | 'credit_note';
+	documentType: DocumentType;
 	customerFound: boolean;
 	buyerKey: string | null;
 	recipient: string | null;
@@ -107,12 +114,17 @@ export const customerKey = (name: unknown): string =>
 		.replace(/\s+/g, ' ')
 		.trim();
 
-const taxCategory = (rate: number): 'S' | 'Z' => (Number(rate) > 0 ? 'S' : 'Z');
+const TAX_CATEGORY_CODES = ['S', 'Z', 'E', 'AE', 'K', 'G', 'O', 'L', 'M'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function num(v: unknown): number | null {
 	if (v === null || v === undefined || v === '') return null;
 	const n = typeof v === 'number' ? v : Number(v);
 	return Number.isFinite(n) ? n : null;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+	return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 /** Field aliases: the names Template 06's Read Document used. */
@@ -139,30 +151,78 @@ function buyerAddressOf(fields: Record<string, unknown>, defaultCountry: string)
 	return addressFromLines(raw ?? [], defaultCountry);
 }
 
+/** One row of the tax summary (BG-23) while it is being built and checked. */
+interface TaxRow {
+	taxRate: number;
+	netAmount: number;
+	taxAmount: number;
+	/** Net base as printed on the document, when a tax line carried one. */
+	printedNet: number | null;
+	/** Tax as printed on the document; `null` when computed from the base. */
+	printedTax: number | null;
+}
+
+const fmt = (n: number) => n.toFixed(2);
+
 export function assembleInvoice(input: AssembleInput): AssembleResult {
 	const d = { ...DEFAULTS, ...(input.defaults ?? {}) };
 	const fields = input.fields ?? {};
 	const checks = new Checks();
+	const tol = d.tolerance;
+
+	// ---------- raw amounts ----------
+	const rawItems = (field<ExtractedItem[]>(fields, 'items') ?? []).filter(
+		(p) => p && typeof p === 'object',
+	);
+	const rawBreakdown = (field<TaxBreakdownLine[]>(fields, 'taxBreakdown') ?? []).filter(
+		(b) => isRecord(b) && num(b.taxRate) !== null && num(b.taxAmount) !== null,
+	);
+	const printedTotal =
+		num(field(fields, 'total', 'grossAmount')) ??
+		num(field(fields, 'subtotal', 'netAmount')) ??
+		(rawItems.length ? rawItems.reduce((a, p) => a + (num(p.netAmount) ?? 0), 0) : null);
 
 	// ---------- document type ----------
-	const total0 = num(field(fields, 'total'));
-	const declaredType = field<string>(fields, 'documentType');
-	let isCreditNote: boolean;
-	if (input.documentType === 'invoice' || input.documentType === 'credit_note') {
-		isCreditNote = input.documentType === 'credit_note';
+	let type: DocumentType;
+	if (input.documentType && input.documentType !== 'auto') {
+		type = input.documentType;
 	} else {
-		isCreditNote = declaredType === 'credit_note' || (total0 !== null && total0 < 0);
-		if (declaredType === 'invoice' && total0 !== null && total0 < 0) {
+		const declared = field<string>(fields, 'documentType');
+		if (declared !== null && !isDocumentType(declared)) {
 			checks.warning(
 				CHECK.DOCUMENT_TYPE_AMBIGUOUS,
-				`The document reads as an invoice but its total is negative (${total0}); treated as credit note.`,
+				`Unknown document type "${declared}" in the fields — resolved from the amounts instead.`,
 				'documentType',
 			);
 		}
+		if (isDocumentType(declared)) {
+			type = declared;
+			if (declared === 'invoice' && printedTotal !== null && printedTotal < 0) {
+				type = 'credit_note';
+				checks.warning(
+					CHECK.DOCUMENT_TYPE_AMBIGUOUS,
+					`The document reads as an invoice but its total is negative (${printedTotal}); treated as credit note.`,
+					'documentType',
+				);
+			}
+		} else {
+			type = printedTotal !== null && printedTotal < 0 ? 'credit_note' : 'invoice';
+		}
 	}
-	// EN 16931: credit notes carry POSITIVE amounts, the document type carries the sign (BR-27).
-	const sign = isCreditNote ? -1 : 1;
-	const amount = (v: unknown): number | null => {
+	const isCreditNote = type === 'credit_note';
+	if (type === 'correction' && printedTotal !== null && printedTotal < 0) {
+		checks.warning(
+			CHECK.DOCUMENT_TYPE_AMBIGUOUS,
+			`A correction (384) with a negative total (${printedTotal}) — amounts are kept as printed. A reversal is usually a credit note (381): set Document Type to Credit Note if so.`,
+			'documentType',
+		);
+	}
+
+	// EN 16931: a credit note carries POSITIVE amounts, the type carries the sign (BR-27).
+	// One sign for the whole document — a credit note printed positive stays positive,
+	// a re-charged line inside a negative credit note becomes a negative-quantity line.
+	const sign = isCreditNote && printedTotal !== null && printedTotal < 0 ? -1 : 1;
+	const signed = (v: unknown): number | null => {
 		const n = num(v);
 		return n === null ? null : roundCents(n * sign);
 	};
@@ -292,63 +352,155 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 		);
 	}
 
-	// ---------- line items ----------
+	// ---------- tax category for 0 % rows ----------
+	const zeroCategory = (() => {
+		const c = textValue(field(fields, 'taxCategoryCode'))?.toUpperCase() ?? null;
+		return c && TAX_CATEGORY_CODES.includes(c) && c !== 'S' ? c : 'Z';
+	})();
+	const categoryOf = (rate: number): string => (rate > 0 ? 'S' : zeroCategory);
+	const exemption = {
+		...(textValue(field(fields, 'taxExemptionReason'))
+			? { exemptionReason: textValue(field(fields, 'taxExemptionReason')) }
+			: {}),
+		...(textValue(field(fields, 'taxExemptionReasonCode'))
+			? { exemptionReasonCode: textValue(field(fields, 'taxExemptionReasonCode')) }
+			: {}),
+	};
+	if (zeroCategory === 'AE' && !buyerVat) {
+		checks.error(
+			CHECK.BUYER_ADDRESS_INCOMPLETE,
+			'Reverse charge (tax category AE) needs the buyer VAT ID — add vatId to the customer table.',
+			'buyer.vatId',
+		);
+	}
+
+	// ---------- printed tax breakdown, merged per rate ----------
+	const printedRows = new Map<number, { taxRate: number; net: number | null; tax: number }>();
+	for (const b of rawBreakdown) {
+		const rate = num(b.taxRate) as number;
+		const tax = signed(b.taxAmount) as number;
+		const net = signed(b.netAmount);
+		const e = printedRows.get(rate);
+		if (!e) {
+			printedRows.set(rate, { taxRate: rate, net, tax });
+		} else {
+			e.tax = roundCents(e.tax + tax) ?? e.tax;
+			e.net = e.net !== null && net !== null ? roundCents(e.net + net) : null;
+		}
+	}
+	const printedRates = [...printedRows.keys()];
 	const docTaxRate = num(field(fields, 'taxRate'));
-	const rawItems = (field<ExtractedItem[]>(fields, 'items') ?? []).filter(
-		(p) => p && typeof p === 'object',
-	);
+	const singleRate = printedRates.length === 1 ? printedRates[0] : null;
+
+	// ---------- line items ----------
+	const withoutRate: number[] = [];
 	const items = rawItems.map((p, i) => {
-		const qty = Math.abs(num(p.quantity) ?? 1) || 1;
-		const rate = num(p.taxRate) ?? docTaxRate ?? d.taxRate;
-		const net = amount(p.netAmount) ?? 0;
+		const position = (num(p.position) ?? 0) > 0 ? (num(p.position) as number) : i + 1;
+		const net = signed(p.netAmount) ?? 0;
+		const qtyAbs = Math.abs(num(p.quantity) ?? 1) || 1;
+		let rate = num(p.taxRate);
+		if (rate === null) {
+			if (printedRates.length >= 2) {
+				withoutRate.push(position);
+				rate = d.taxRate;
+			} else {
+				rate = singleRate ?? docTaxRate ?? d.taxRate;
+			}
+		}
 		const tax = roundCents((net * rate) / 100) ?? 0;
 		return {
-			position: p.position ?? i + 1,
+			position,
 			description: textValue(p.description) ?? `Item ${i + 1}`,
-			quantity: qty,
+			// a negative line keeps a positive unit price (BR-27); the quantity carries the sign
+			quantity: net < 0 ? -qtyAbs : qtyAbs,
 			unit: textValue(p.unit) ?? d.unit,
-			unitPrice: Math.abs(roundCents(net / qty) ?? 0),
+			unitPrice: Math.abs(roundCents(net / qtyAbs) ?? 0),
 			netAmount: net,
 			taxRate: rate,
-			taxCategoryCode: taxCategory(rate),
+			taxCategoryCode: categoryOf(rate),
 			taxAmount: tax,
 			grossAmount: roundCents(net + tax) ?? 0,
 		};
 	});
-
-	// ---------- totals ----------
-	const itemsNet = roundCents(items.reduce((a, p) => a + p.netAmount, 0)) ?? 0;
-	let subtotal = amount(field(fields, 'subtotal', 'netAmount'));
-	let taxTotal = amount(field(fields, 'taxAmount', 'totalTax'));
-	let total = amount(field(fields, 'total', 'grossAmount'));
-	if (subtotal === null) subtotal = itemsNet;
-	if (taxTotal === null) taxTotal = roundCents(items.reduce((a, p) => a + p.taxAmount, 0)) ?? 0;
-	if (total === null) total = roundCents(subtotal + taxTotal) ?? 0;
-
-	const perRate = new Map<
-		number,
-		{ taxRate: number; taxCategoryCode: 'S' | 'Z'; netAmount: number; taxAmount: number }
-	>();
-	for (const p of items) {
-		const e = perRate.get(p.taxRate) ?? {
-			taxRate: p.taxRate,
-			taxCategoryCode: taxCategory(p.taxRate),
-			netAmount: 0,
-			taxAmount: 0,
-		};
-		e.netAmount = roundCents(e.netAmount + p.netAmount) ?? 0;
-		e.taxAmount = roundCents(e.taxAmount + p.taxAmount) ?? 0;
-		perRate.set(p.taxRate, e);
+	if (withoutRate.length) {
+		checks.error(
+			CHECK.TAX_MISMATCH,
+			`Line item(s) ${withoutRate.join(', ')} carry no tax rate while the document prints ${printedRates.length} rates (${printedRates.join(' %, ')} %) — add a (?<taxRate>…) group to items.line so every line names its rate.`,
+			'items',
+		);
 	}
-	let taxSummary = [...perRate.values()].sort((a, b) => b.taxRate - a.taxRate);
-	if (!taxSummary.length) {
+	const itemsByRate = new Map<number, number>();
+	for (const p of items) {
+		itemsByRate.set(p.taxRate, roundCents((itemsByRate.get(p.taxRate) ?? 0) + p.netAmount) ?? 0);
+	}
+
+	// ---------- totals: BT-106 (line sum), allowance, BT-109 (taxable base) ----------
+	const itemsNet = roundCents(items.reduce((a, p) => a + p.netAmount, 0)) ?? 0;
+	const allowanceRaw = num(field(fields, 'allowanceAmount'));
+	const allowance = allowanceRaw !== null ? Math.abs(roundCents(allowanceRaw) ?? 0) : 0;
+	// BT-109 as printed — "Nettobetrag" below an allowance line is the base, not the line sum
+	const taxable = signed(field(fields, 'taxableAmount'));
+	let subtotal = signed(field(fields, 'subtotal', 'netAmount'));
+	if (subtotal === null) {
+		subtotal = items.length || taxable === null ? itemsNet : (roundCents(taxable + allowance) ?? 0);
+	}
+	const base = roundCents(subtotal - allowance) ?? 0;
+	if (taxable !== null && Math.abs(base - taxable) > tol) {
+		checks.error(
+			CHECK.TOTALS_MISMATCH,
+			`Net ${fmt(subtotal)} − allowance ${fmt(allowance)} = ${fmt(base)}, the document states ${fmt(taxable)} as taxable amount.`,
+			'taxableAmount',
+		);
+	}
+	// the scalar taxAmount field is the printed tax of a single-rate document; with two
+	// rates it holds the first VAT line only (occurrence: first) and is not used
+	const statedTax = signed(field(fields, 'taxAmount', 'totalTax'));
+
+	// ---------- tax summary rows ----------
+	let rows: TaxRow[] = [];
+	if (printedRows.size) {
+		for (const pr of printedRows.values()) {
+			let net = pr.net;
+			if (net === null) {
+				const fromItems = itemsByRate.get(pr.taxRate);
+				if (fromItems !== undefined) net = fromItems;
+				else if (printedRows.size === 1) net = base;
+			}
+			if (net === null) {
+				checks.error(
+					CHECK.TAX_MISMATCH,
+					`No net base for the ${pr.taxRate} % row — neither printed nor derivable from line items.`,
+					'taxSummary',
+				);
+				net = 0;
+			}
+			rows.push({
+				taxRate: pr.taxRate,
+				netAmount: net,
+				taxAmount: pr.tax,
+				printedNet: pr.net,
+				printedTax: pr.tax,
+			});
+		}
+	} else if (items.length) {
+		for (const [rate, net] of itemsByRate) {
+			rows.push({
+				taxRate: rate,
+				netAmount: net,
+				taxAmount: roundCents((net * rate) / 100) ?? 0,
+				printedNet: null,
+				printedTax: null,
+			});
+		}
+	} else {
 		const rate = docTaxRate ?? d.taxRate;
-		taxSummary = [
+		rows = [
 			{
 				taxRate: rate,
-				taxCategoryCode: taxCategory(rate),
-				netAmount: subtotal,
-				taxAmount: taxTotal,
+				netAmount: base,
+				taxAmount: statedTax ?? roundCents((base * rate) / 100) ?? 0,
+				printedNet: null,
+				printedTax: statedTax,
 			},
 		];
 		checks.warning(
@@ -357,30 +509,120 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 			'taxSummary',
 		);
 	}
+	// a single-rate document with a printed tax total: that is the row's printed tax
+	if (rows.length === 1 && rows[0].printedTax === null && statedTax !== null) {
+		rows[0].taxAmount = statedTax;
+		rows[0].printedTax = statedTax;
+	} else if (
+		rows.length === 1 &&
+		statedTax !== null &&
+		rows[0].printedTax !== null &&
+		Math.abs(statedTax - rows[0].printedTax) > tol
+	) {
+		checks.error(
+			CHECK.TAX_MISMATCH,
+			`The taxAmount field states ${fmt(statedTax)}, the VAT line ${fmt(rows[0].printedTax)}.`,
+			'taxAmount',
+		);
+	}
+	// one document-level allowance: reduces the taxable base of the single rate (BR-S-08)
+	if (allowance > 0) {
+		if (rows.length !== 1) {
+			checks.error(
+				CHECK.TAX_MISMATCH,
+				`A document-level allowance of ${fmt(allowance)} cannot be split across ${rows.length} tax rates — extract it per rate or as line discounts.`,
+				'allowanceAmount',
+			);
+		} else {
+			const row = rows[0];
+			if (row.printedNet !== null && Math.abs(row.printedNet - base) > tol) {
+				checks.error(
+					CHECK.TOTALS_MISMATCH,
+					`Net ${fmt(subtotal)} − allowance ${fmt(allowance)} = ${fmt(base)}, the document states ${fmt(row.printedNet)} as taxable base for ${row.taxRate} %.`,
+					'taxSummary[0]',
+				);
+			}
+			row.netAmount = base;
+			if (row.printedTax === null) row.taxAmount = roundCents((base * row.taxRate) / 100) ?? 0;
+		}
+	}
+	rows.sort((a, b) => b.taxRate - a.taxRate);
 
 	// ---------- recompute ----------
-	if (items.length && Math.abs(itemsNet - subtotal) > d.tolerance) {
+	if (items.length && Math.abs(itemsNet - subtotal) > tol) {
 		checks.error(
 			CHECK.TOTALS_MISMATCH,
-			`Line items add up to ${itemsNet.toFixed(2)} net, the document states ${subtotal.toFixed(2)}.`,
+			`Line items add up to ${fmt(itemsNet)} net, the document states ${fmt(subtotal)}.`,
 			'subtotal',
 		);
 	}
-	const sum = roundCents(subtotal + taxTotal) ?? 0;
-	if (Math.abs(sum - total) > d.tolerance) {
+	rows.forEach((row, i) => {
+		const expected = roundCents((row.netAmount * row.taxRate) / 100) ?? 0;
+		if (Math.abs(expected - row.taxAmount) > tol) {
+			checks.error(
+				CHECK.TAX_MISMATCH,
+				`${row.taxRate}% of ${fmt(row.netAmount)} = ${fmt(expected)}, the document states ${fmt(row.taxAmount)}.`,
+				`taxSummary[${i}]`,
+			);
+		}
+		const fromItems = itemsByRate.get(row.taxRate);
+		if (
+			row.printedNet !== null &&
+			fromItems !== undefined &&
+			!allowance &&
+			Math.abs(fromItems - row.printedNet) > tol
+		) {
+			checks.error(
+				CHECK.TAX_MISMATCH,
+				`Line items at ${row.taxRate}% add up to ${fmt(fromItems)} net, the document states ${fmt(row.printedNet)} for that rate.`,
+				`taxSummary[${i}]`,
+			);
+		}
+	});
+	const taxTotal = roundCents(rows.reduce((a, r) => a + r.taxAmount, 0)) ?? 0;
+	if (rows.length >= 2 && statedTax !== null && Math.abs(statedTax - taxTotal) > tol) {
+		const isOneRow = rows.some((r) => Math.abs(r.taxAmount - statedTax) <= tol);
+		if (!isOneRow) {
+			checks.error(
+				CHECK.TAX_MISMATCH,
+				`The tax rows add up to ${fmt(taxTotal)}, the taxAmount field states ${fmt(statedTax)}.`,
+				'taxAmount',
+			);
+		}
+	}
+	let total = signed(field(fields, 'total', 'grossAmount'));
+	if (total === null) total = roundCents(base + taxTotal) ?? 0;
+	const sum = roundCents(base + taxTotal) ?? 0;
+	if (Math.abs(sum - total) > tol) {
 		checks.error(
 			CHECK.TOTALS_MISMATCH,
-			`Net ${subtotal.toFixed(2)} + VAT ${taxTotal.toFixed(2)} = ${sum.toFixed(2)}, the document states ${total.toFixed(2)}.`,
+			`Net ${fmt(base)} + VAT ${fmt(taxTotal)} = ${fmt(sum)}, the document states ${fmt(total)}.`,
 			'total',
 		);
 	}
-	if (taxSummary.length === 1) {
-		const expectedTax = roundCents((subtotal * taxSummary[0].taxRate) / 100) ?? 0;
-		if (Math.abs(expectedTax - taxTotal) > d.tolerance) {
+
+	// ---------- prepaid (BT-113) and amount due (BT-115) ----------
+	const prepaidRaw = num(field(fields, 'prepaidAmount'));
+	const prepaid = prepaidRaw !== null ? Math.abs(roundCents(prepaidRaw) ?? 0) : null;
+	if (prepaid !== null && prepaid > Math.abs(total) + tol) {
+		checks.warning(
+			CHECK.TOTALS_MISMATCH,
+			`Prepaid ${fmt(prepaid)} exceeds the gross total ${fmt(total)} — the amount due is negative.`,
+			'prepaidAmount',
+		);
+	}
+	const amountDue = signed(field(fields, 'amountDue'));
+	if (amountDue !== null) {
+		const expectedDue = roundCents(total - (prepaid ?? 0)) ?? 0;
+		if (Math.abs(expectedDue - amountDue) > tol) {
+			const hint =
+				prepaid && Math.abs(total - amountDue) <= tol
+					? ' Does the rule read the amount due as the gross total?'
+					: '';
 			checks.error(
-				CHECK.TAX_MISMATCH,
-				`${taxSummary[0].taxRate}% of ${subtotal.toFixed(2)} = ${expectedTax.toFixed(2)}, the document states ${taxTotal.toFixed(2)}.`,
-				'taxAmount',
+				CHECK.TOTALS_MISMATCH,
+				`Gross ${fmt(total)} − prepaid ${fmt(prepaid ?? 0)} = ${fmt(expectedDue)}, the document states ${fmt(amountDue)} as amount due (BR-CO-16).${hint}`,
+				'amountDue',
 			);
 		}
 	}
@@ -390,7 +632,7 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 	const issueDate = textValue(field(fields, 'issueDate'));
 	if (!invoiceNumber)
 		checks.error(CHECK.MISSING_FIELD, 'Document number missing.', 'invoiceNumber');
-	if (!issueDate || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate))
+	if (!issueDate || !ISO_DATE.test(issueDate))
 		checks.error(CHECK.MISSING_FIELD, 'Document date missing or unreadable.', 'issueDate');
 
 	let dueDate = textValue(field(fields, 'dueDate'));
@@ -412,18 +654,75 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 		if (days >= 0 && days <= 365) dueDays = days;
 	}
 
+	// ---------- references, periods, dates ----------
+	const referencedInvoiceNumber = textValue(field(fields, 'referencedInvoiceNumber'));
+	const referencedInvoiceDate = textValue(field(fields, 'referencedInvoiceDate'));
+	if ((isCreditNote || type === 'correction') && !referencedInvoiceNumber) {
+		checks.warning(
+			CHECK.REFERENCE_MISSING,
+			`${isCreditNote ? 'Credit note' : 'Correction'} without the number of the invoice it refers to (BT-25) — add a referencedInvoiceNumber rule so the receiver can match it.`,
+			'referencedInvoiceNumber',
+		);
+	}
+
+	let servicePeriod: { start: string; end: string } | null = null;
+	const spRaw = field(fields, 'servicePeriod');
+	const spStart = isRecord(spRaw)
+		? textValue(spRaw.start)
+		: textValue(field(fields, 'servicePeriodStart'));
+	const spEnd = isRecord(spRaw)
+		? textValue(spRaw.end)
+		: textValue(field(fields, 'servicePeriodEnd'));
+	if (spStart && spEnd) {
+		if (!ISO_DATE.test(spStart) || !ISO_DATE.test(spEnd)) {
+			checks.error(
+				CHECK.MISSING_FIELD,
+				`Service period unreadable (${spStart} – ${spEnd}).`,
+				'servicePeriod',
+			);
+		} else if (spEnd < spStart) {
+			checks.error(
+				CHECK.MISSING_FIELD,
+				`Service period ends before it starts (${spStart} – ${spEnd}).`,
+				'servicePeriod',
+			);
+		} else {
+			servicePeriod = { start: spStart, end: spEnd };
+		}
+	}
+	let deliveryDate = textValue(field(fields, 'deliveryDate'));
+	if (deliveryDate && !ISO_DATE.test(deliveryDate)) {
+		checks.error(
+			CHECK.MISSING_FIELD,
+			`Delivery date unreadable (${deliveryDate}).`,
+			'deliveryDate',
+		);
+		deliveryDate = null;
+	}
+
 	// A paymentTerms element WITHOUT text violates PEPPOL-EN16931-R008.
-	const paymentText = (isCreditNote ? d.paymentTermsCreditNote : d.paymentTermsInvoice).replace(
-		'{dueDate}',
-		dueDate ?? '',
-	);
+	const paymentText = (
+		isCreditNote || total < 0 ? d.paymentTermsCreditNote : d.paymentTermsInvoice
+	).replace('{dueDate}', dueDate ?? '');
 
 	const currency = (textValue(field(fields, 'currency')) ?? d.currency).toUpperCase();
 	const orderNumber = textValue(field(fields, 'orderNumber'));
+	const contractNumber = textValue(field(fields, 'contractNumber'));
+	const projectNumber = textValue(field(fields, 'projectNumber'));
 	const notes = textValue(field(fields, 'notes', 'intro'));
+	const allowancePercentage = num(field(fields, 'allowancePercentage'));
+	const allowanceReason = textValue(field(fields, 'allowanceReason')) ?? d.allowanceReason;
+
+	const taxSummary = rows.map((r) => ({
+		taxRate: r.taxRate,
+		taxCategoryCode: categoryOf(r.taxRate),
+		netAmount: r.netAmount,
+		taxAmount: r.taxAmount,
+		...(r.taxRate === 0 ? exemption : {}),
+	}));
 
 	const invoice: Record<string, unknown> = {
-		type: isCreditNote ? 'credit_note' : 'invoice',
+		type,
 		invoiceNumber,
 		issueDate,
 		dueDate,
@@ -439,6 +738,28 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 		subtotal,
 		total,
 		...(orderNumber ? { orderNumber } : {}),
+		...(contractNumber ? { contractNumber } : {}),
+		...(projectNumber ? { projectNumber } : {}),
+		...(referencedInvoiceNumber ? { referencedInvoiceNumber } : {}),
+		...(referencedInvoiceNumber && referencedInvoiceDate ? { referencedInvoiceDate } : {}),
+		...(servicePeriod ? { servicePeriod } : {}),
+		...(deliveryDate ? { deliveryDate } : {}),
+		...(prepaid !== null ? { prepaidAmount: prepaid } : {}),
+		...(allowance > 0 && rows.length === 1
+			? {
+					allowancesCharges: [
+						{
+							isCharge: false,
+							amount: allowance,
+							...(allowancePercentage !== null ? { percentage: allowancePercentage } : {}),
+							baseAmount: subtotal,
+							reason: allowanceReason,
+							taxRate: rows[0].taxRate,
+							taxCategoryCode: categoryOf(rows[0].taxRate),
+						},
+					],
+				}
+			: {}),
 		...(notes ? { notes } : {}),
 		// BR-DE-1: bankAccount alone is not enough, paymentMethods[] is required as well
 		...(seller.bankAccount
@@ -451,7 +772,7 @@ export function assembleInvoice(input: AssembleInput): AssembleResult {
 		invoice,
 		checks: checks.list,
 		ok: checks.ok,
-		documentType: isCreditNote ? 'credit_note' : 'invoice',
+		documentType: type,
 		customerFound,
 		buyerKey: key || null,
 		recipient: textValue(customer?.email)?.toLowerCase() ?? null,

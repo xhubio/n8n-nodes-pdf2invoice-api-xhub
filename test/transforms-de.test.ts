@@ -5,6 +5,7 @@ import {
 	normalizeVatId,
 	parseDateDe,
 	parseNumberDe,
+	parsePeriodDe,
 } from '../shared/transforms-de';
 
 describe('transforms-de', () => {
@@ -27,6 +28,31 @@ describe('transforms-de', () => {
 		expect(parseDateDe('2026-07-14')).toBe('2026-07-14');
 		expect(parseDateDe('3. März 2026')).toBe('2026-03-03');
 		expect(parseDateDe('kein Datum')).toBeNull();
+	});
+
+	it('parses service periods and never guesses a missing end', () => {
+		const july = { start: '2026-07-01', end: '2026-07-31' };
+		expect(parsePeriodDe('01.07.2026 – 31.07.2026')).toEqual(july);
+		expect(parsePeriodDe('1. Juli 2026 bis 31. Juli 2026')).toEqual(july);
+		expect(parsePeriodDe('vom 01.07.2026 bis zum 31.07.2026')).toEqual(july);
+		expect(parsePeriodDe('2026-07-01 - 2026-07-15')).toEqual({
+			start: '2026-07-01',
+			end: '2026-07-15',
+		});
+		expect(parsePeriodDe('Juli 2026')).toEqual(july);
+		expect(parsePeriodDe('July 2026')).toEqual(july);
+		expect(parsePeriodDe('February 2028')).toEqual({ start: '2028-02-01', end: '2028-02-29' });
+		expect(parsePeriodDe('07/2026')).toEqual(july);
+		expect(parsePeriodDe('07.2026')).toEqual(july);
+		expect(parsePeriodDe('2026-07')).toEqual(july);
+		expect(parsePeriodDe('14.07.2026')).toEqual({ start: '2026-07-14', end: '2026-07-14' });
+		// a dangling separator means the second date is on the next line — do not guess it
+		expect(parsePeriodDe('01.07.2026 –')).toBeNull();
+		expect(parsePeriodDe('01.07.2026 bis')).toBeNull();
+		expect(parsePeriodDe('Q3 2026')).toBeNull();
+		expect(parsePeriodDe('13/2026')).toBeNull();
+		expect(parsePeriodDe('')).toBeNull();
+		expect(parsePeriodDe(null)).toBeNull();
 	});
 
 	it('strips whitespace from identifiers the text layer split', () => {

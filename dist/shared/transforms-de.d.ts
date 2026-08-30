@@ -19,6 +19,17 @@ export declare function idValue(value: unknown): string | null;
 export declare function parseNumberDe(value: unknown): number | null;
 /** "14.07.2026" · "14. Juli 2026" · "14 Juli 2026" · "2026-07-14" → "2026-07-14" */
 export declare function parseDateDe(value: unknown): string | null;
+export interface Period {
+    start: string;
+    end: string;
+}
+/**
+ * "01.07.2026 – 31.07.2026" · "1. Juli 2026 bis 31. Juli 2026" · "Juli 2026" ·
+ * "07/2026" · "07.2026" · "2026-07" → { start, end }. A single date is a
+ * one-day period. A separator without a second date (pdf.js broke the line)
+ * yields null — the end is never guessed.
+ */
+export declare function parsePeriodDe(value: unknown): Period | null;
 /** "DE 123 456 789" → "DE123456789"; anything that is not a VAT id shape → null. */
 export declare function normalizeVatId(value: unknown): string | null;
 /** "DE02 1203 0000 0000 2020 51" → "DE02120300000000202051"; wrong shape → null. */
@@ -36,7 +47,7 @@ export interface Address {
  * between = street, an optional trailing country line ("Deutschland", "DE").
  */
 export declare function addressFromLines(lines: unknown, defaultCountry?: string): Address;
-export type TransformName = 'text' | 'id' | 'number-de' | 'date-de' | 'vat-id' | 'iban' | 'address-de' | 'lines';
+export type TransformName = 'text' | 'id' | 'number-de' | 'date-de' | 'period-de' | 'vat-id' | 'iban' | 'address-de' | 'lines';
 export declare const TRANSFORM_NAMES: TransformName[];
 /** Apply a named transform to a captured value (string) or block (lines). */
 export declare function applyTransform(name: TransformName | undefined, value: string | string[]): unknown;

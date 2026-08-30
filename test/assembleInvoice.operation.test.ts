@@ -1,4 +1,5 @@
-import { execute } from '../nodes/Pdf2Invoice/actions/assembleInvoice.operation';
+import { description, execute } from '../nodes/Pdf2Invoice/actions/assembleInvoice.operation';
+import { DOCUMENT_TYPES } from '../shared/document-types';
 import { extractDocuments } from '../shared/extract';
 import { getPreset } from '../shared/presets';
 import { compileRules } from '../shared/rules';
@@ -110,5 +111,41 @@ describe('assembleInvoice.operation', () => {
 		});
 		const [failedTable] = await execute.call(badTable, [createMockItem()]);
 		expect(String(failedTable.json.error)).toMatch(/Customer Table must be a JSON object/);
+	});
+});
+
+describe('assembleInvoice.operation — document types', () => {
+	it('offers every DE-relevant API type, sorted by name, and passes the choice through', async () => {
+		const param = description.find((p) => p.name === 'documentType') as {
+			options: Array<{ name: string; value: string }>;
+		};
+		const values = param.options.map((o) => o.value);
+		expect(values[0]).toBe('auto');
+		for (const v of values.slice(1)) expect(DOCUMENT_TYPES).toContain(v);
+		expect(values).toEqual(
+			expect.arrayContaining([
+				'correction',
+				'partial',
+				'partial_construction',
+				'final_construction',
+			]),
+		);
+		const names = param.options.map((o) => o.name);
+		expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+		const fn = createMockExecuteFunctions({
+			nodeParameters: {
+				fields: { ...fields, referencedInvoiceNumber: 'RE-2026-0001' },
+				documentType: 'correction',
+				seller: SELLER,
+				buyerSource: 'customers',
+				customers: CUSTOMERS,
+				defaults: {},
+				options: {},
+			},
+		});
+		const [out] = await execute.call(fn, [createMockItem()]);
+		expect(out.json.documentType).toBe('correction');
+		expect((out.json.invoice as { type: string }).type).toBe('correction');
 	});
 });

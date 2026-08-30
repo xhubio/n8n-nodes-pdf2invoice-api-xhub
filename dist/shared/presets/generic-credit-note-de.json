@@ -15,6 +15,14 @@
 			"required": true
 		},
 		"orderNumber": { "pattern": "^Referenz\\s*:\\s*(?<v>\\S+)", "transform": "id" },
+		"referencedInvoiceNumber": {
+			"pattern": "^(?:zu|zur|für)\\s+Rechnung(?:\\s*(?:Nr\\.?|nummer))?\\s*:?\\s*(?<v>\\S+)",
+			"transform": "id"
+		},
+		"referencedInvoiceDate": {
+			"pattern": "^(?:zu|zur|für)\\s+Rechnung(?:\\s*(?:Nr\\.?|nummer))?\\s*:?\\s*\\S+\\s+vom\\s+(?<v>\\d{1,2}\\.\\d{1,2}\\.\\d{4}|\\d{1,2}\\.?\\s*[A-Za-zÄÖÜäöü]+\\.?\\s*\\d{4})",
+			"transform": "date-de"
+		},
 		"sellerVatId": {
 			"pattern": "USt-?IdNr\\.?\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
 			"transform": "vat-id"

@@ -21,7 +21,7 @@ describe('checks', () => {
 
 	it('every code carries the PDF2INV_ prefix and is unique', () => {
 		const codes = Object.values(CHECK);
-		expect(codes).toHaveLength(10);
+		expect(codes).toHaveLength(11);
 		expect(codes.every((code) => code.startsWith('PDF2INV_'))).toBe(true);
 		expect(new Set(codes).size).toBe(codes.length);
 	});

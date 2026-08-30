@@ -8,7 +8,12 @@ describe('rules', () => {
 			expect(compiled.warnings).toEqual([]);
 			expect(compiled.fields.length).toBeGreaterThan(3);
 		}
-		expect(Object.keys(PRESETS)).toEqual(['generic-invoice-de', 'generic-credit-note-de']);
+		expect(Object.keys(PRESETS)).toEqual([
+			'generic-invoice-de',
+			'generic-credit-note-de',
+			'generic-partial-invoice-de',
+			'generic-correction-de',
+		]);
 	});
 
 	it('accepts a JSON string and rejects the obvious mistakes by path', () => {
@@ -62,7 +67,64 @@ describe('rules', () => {
 			['c', false],
 		]);
 		expect(() => getPreset('nope')).toThrow(
-			/Unknown preset "nope"\. Known presets: generic-invoice-de, generic-credit-note-de\./,
+			/Known presets: generic-invoice-de, generic-credit-note-de, generic-partial-invoice-de, generic-correction-de\./,
 		);
+	});
+
+	it('resolves document types in match order, legacy keys last', () => {
+		const c = loadRules({
+			version: 1,
+			fields: { a: { anchor: 'x' } },
+			documentType: {
+				match: [
+					{ type: 'partial', pattern: '^Teilrechnung' },
+					{ type: 'correction', pattern: '^Rechnungskorrektur', flags: 'i' },
+				],
+				invoice: '^Rechnung',
+				creditNote: '^Gutschrift',
+				default: 'partial',
+			},
+		});
+		expect(c.documentType.match.map((m) => m.type)).toEqual([
+			'partial',
+			'correction',
+			'invoice',
+			'credit_note',
+		]);
+		expect(c.documentType.match[1].regex.flags).toContain('i');
+		expect(c.documentType.default).toBe('partial');
+		expect(() =>
+			loadRules({
+				version: 1,
+				fields: { a: { anchor: 'x' } },
+				documentType: { match: [{ type: 'storno', pattern: '^S' }] },
+			}),
+		).toThrow(/documentType\.match\[0\]\.type: unknown document type "storno"/);
+		expect(() =>
+			loadRules({
+				version: 1,
+				fields: { a: { anchor: 'x' } },
+				documentType: { match: [{ type: 'invoice' }] },
+			}),
+		).toThrow(/documentType\.match\[0\]\.pattern/);
+		expect(() =>
+			loadRules({ version: 1, fields: { a: { anchor: 'x' } }, documentType: { default: 'nope' } }),
+		).toThrow(/documentType\.default/);
+	});
+
+	it('validates the named groups of taxLines', () => {
+		const ok = loadRules({
+			version: 1,
+			fields: { a: { anchor: 'x' } },
+			taxLines: { line: '^USt (?<taxRate>\\d+) % (?<taxAmount>[\\d.,]+)', exclude: ['^Summe'] },
+		});
+		expect(ok.taxLines?.exclude).toHaveLength(1);
+		expect(() =>
+			loadRules({
+				version: 1,
+				fields: { a: { anchor: 'x' } },
+				taxLines: { line: '(?<taxRate>\\d+)' },
+			}),
+		).toThrow(/taxLines\.line: must contain the named group \(\?<taxAmount>/);
 	});
 });

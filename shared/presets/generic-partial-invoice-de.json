@@ -1,0 +1,109 @@
+{
+	"version": 1,
+	"locale": "de-DE",
+	"pageSplit": { "mode": "perPage", "skipWithout": "invoiceNumber" },
+	"documentType": {
+		"match": [
+			{ "type": "invoice", "pattern": "^(?:Anzahlungsrechnung|Vorauszahlung)" },
+			{ "type": "partial", "pattern": "^(?:Abschlagsrechnung|Teilrechnung)" }
+		],
+		"default": "invoice"
+	},
+	"fields": {
+		"invoiceNumber": {
+			"pattern": "^(?:Abschlagsrechnung|Teilrechnung|Anzahlungsrechnung|Rechnung)(?:s-?(?:Nr\\.?|nummer)|\\s*Nr\\.?)?\\s*:\\s*(?<v>\\S.*)$",
+			"transform": "id",
+			"required": true
+		},
+		"issueDate": {
+			"pattern": "^(?:Rechnungsdatum|Datum)\\s*:\\s*(?<v>.+)$",
+			"transform": "date-de",
+			"required": true
+		},
+		"dueDate": {
+			"pattern": "(?:Fällig(?:keit)?(?:\\s*bis)?(?:\\s*zum)?|Zahlbar\\s*bis)\\s*:?\\s*(?<v>\\d{1,2}\\.\\s*[A-Za-zÄÖÜäöü]+\\.?\\s*\\d{4}|\\d{1,2}\\.\\d{1,2}\\.\\d{4})",
+			"transform": "date-de"
+		},
+		"orderNumber": {
+			"pattern": "^(?:Bestell(?:-?nummer|ung)|Auftrag(?:s-?nummer)?)\\s*:\\s*(?<v>\\S+)",
+			"transform": "id"
+		},
+		"contractNumber": {
+			"pattern": "^(?:Vertrag(?:s-?(?:Nr\\.?|nummer))?)\\s*:\\s*(?<v>\\S+)",
+			"transform": "id"
+		},
+		"servicePeriod": {
+			"pattern": "^(?:Leistungszeitraum|Abrechnungszeitraum)\\s*:?\\s*(?<v>.+)$",
+			"transform": "period-de"
+		},
+		"deliveryDate": {
+			"pattern": "^Leistungsstand\\s+bis\\s*:?\\s*(?<v>\\d.*)$",
+			"transform": "date-de"
+		},
+		"sellerVatId": {
+			"pattern": "(?:USt-?IdNr\\.?)\\s*:?\\s*(?<v>[A-Z]{2}\\s?[0-9A-Z][0-9A-Z ]{2,})",
+			"transform": "vat-id"
+		},
+		"subtotal": {
+			"pattern": "^(?:Leistungsstand\\s+netto|Zwischensumme|Summe\\s+(?:der\\s+)?Positionen|Auftragssumme)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"taxableAmount": {
+			"pattern": "^(?:Nettobetrag|Netto(?:summe)?|Bemessungsgrundlage)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"allowanceAmount": {
+			"pattern": "^(?:abz(?:ü|ue)glich|\\./\\.)\\s+(?:nicht\\s+abgerufener\\s+)?Anteil\\s*(?:\\d+(?:[.,]\\d+)?\\s*%)?\\s*:?\\s*(?<v>[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"allowancePercentage": {
+			"pattern": "^(?:abz(?:ü|ue)glich|\\./\\.)\\s+(?:nicht\\s+abgerufener\\s+)?Anteil\\s*(?<v>\\d+(?:[.,]\\d+)?)\\s*%",
+			"transform": "number-de"
+		},
+		"taxRate": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*(?<v>[\\d,]+)\\s*%",
+			"transform": "number-de"
+		},
+		"taxAmount": {
+			"pattern": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*[\\d,]+\\s*%\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"total": {
+			"pattern": "^(?:Gesamtbetrag|Gesamt(?:summe)?|Rechnungsbetrag|Brutto(?:betrag)?|Leistungsstand\\s+brutto)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de",
+			"required": true
+		},
+		"prepaidAmount": {
+			"pattern": "^(?:abz(?:ü|ue)glich|\\./\\.)\\s+(?:bereits\\s+)?(?:gezahlte[rn]?|erhaltene[rn]?|geleistete[rn]?)\\s+(?:Abschl(?:ä|ae)ge|Anzahlung(?:en)?|Zahlungen)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		},
+		"amountDue": {
+			"pattern": "^(?:Restbetrag|Zahlbetrag|Zu\\s+zahlen(?:der\\s+Betrag)?|Noch\\s+zu\\s+zahlen)\\s*:?\\s*(?<v>-?[\\d.,]+)\\s*(?:EUR|€)?$",
+			"transform": "number-de"
+		}
+	},
+	"blocks": {
+		"buyerAddress": {
+			"start": "^(?:Rechnungsempfänger|Rechnungsanschrift|Rechnung\\s+an|Auftraggeber)\\s*:?$",
+			"end": "^(?:(?:Abschlags|Teil|Anzahlungs)?[Rr]echnung|Datum|Bestell|Auftrag|Vertrag|Kundennummer|Kunden-?Nr|Sehr geehrte)",
+			"maxLines": 6,
+			"transform": "address-de"
+		}
+	},
+	"items": {
+		"line": "^(?<description>.+?)\\s+(?:(?<quantity>\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(?<unitPrice>-?[\\d.,]+)\\s+)?(?<netAmount>-?\\d[\\d.]*,\\d{2})\\s*(?:EUR|€)$",
+		"exclude": [
+			"^(?:Nettobetrag|Netto|Leistungsstand|Zwischensumme|USt|MwSt|Umsatzsteuer|Gesamt|Rechnungsbetrag|Brutto|abz|\\./\\.|Restbetrag|Zahlbetrag|Zu\\s+zahlen|Noch\\s+zu|Zahlbar|F(?:ä|ae)llig|\\+)"
+		],
+		"collectAs": {
+			"description": "Leistungsstand laut Aufstellung",
+			"amountField": "taxableAmount"
+		}
+	},
+	"taxLines": {
+		"line": "^(?:\\+\\s*)?(?:USt\\.?|MwSt\\.?|Umsatzsteuer)\\s*(?<taxRate>[\\d,]+)\\s*%\\s*:?\\s*(?<taxAmount>-?[\\d.,]+)\\s*(?:EUR|€)?$"
+	},
+	"notes": {
+		"lines": "^(?:Leistungszeitraum|Leistungsstand|Bauvorhaben|Projekt|Referenz|Kundennummer)\\s*:"
+	}
+}

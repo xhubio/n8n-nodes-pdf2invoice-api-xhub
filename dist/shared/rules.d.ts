@@ -9,6 +9,7 @@
  *
  * Deliberately not in v0: column coordinates, multi-column layouts, OCR.
  */
+import { type DocumentType } from './document-types';
 import { type TransformName } from './transforms-de';
 export type Occurrence = 'first' | 'last';
 export type FieldScope = 'line' | 'text';
@@ -74,12 +75,31 @@ export interface PageSplitRule {
     skipWithout?: string;
     flags?: string;
 }
+export interface DocumentTypeMatch {
+    type: DocumentType;
+    /** Line pattern; the unit is of `type` when any line matches. */
+    pattern: string;
+    flags?: string;
+}
 export interface DocumentTypeRule {
-    /** A unit matching this (line-wise) is a credit note. */
+    /**
+     * Ordered: entries are tried in sequence over all lines, the first entry
+     * with a match wins — put specific labels (Teilrechnung) before generic
+     * ones (Rechnung). The legacy keys below are tried after `match`.
+     */
+    match?: DocumentTypeMatch[];
+    /** Legacy shorthand: a unit matching this (line-wise) is a credit note. */
     creditNote?: string;
-    /** A unit matching this is an invoice (wins over `creditNote` when both match). */
+    /** Legacy shorthand: a unit matching this is an invoice (wins over `creditNote`). */
     invoice?: string;
-    default?: 'invoice' | 'credit_note';
+    default?: DocumentType;
+    flags?: string;
+}
+export interface TaxLinesRule {
+    /** Line pattern with named groups: taxRate and taxAmount (required), netAmount. */
+    line: string;
+    /** Lines matching any of these are never tax lines. */
+    exclude?: string[];
     flags?: string;
 }
 export interface Rules {
@@ -90,6 +110,8 @@ export interface Rules {
     fields: Record<string, FieldRule>;
     blocks?: Record<string, BlockRule>;
     items?: ItemsRule;
+    /** Printed VAT breakdown lines ("USt 19 % … 389,50 EUR") → `fields.taxBreakdown`. */
+    taxLines?: TaxLinesRule;
     notes?: NotesRule;
 }
 export declare class RulesError extends Error {
@@ -125,6 +147,14 @@ export interface CompiledNotes {
         maxLines: number;
     } | null;
 }
+export interface CompiledDocumentTypeMatch {
+    type: DocumentType;
+    regex: RegExp;
+}
+export interface CompiledTaxLines {
+    line: RegExp;
+    exclude: RegExp[];
+}
 export interface CompiledRules {
     source: Rules;
     pageSplit: {
@@ -133,13 +163,14 @@ export interface CompiledRules {
         skipWithout: string | null;
     };
     documentType: {
-        creditNote: RegExp | null;
-        invoice: RegExp | null;
-        default: 'invoice' | 'credit_note';
+        /** In priority order; the legacy `invoice`/`creditNote` patterns come last. */
+        match: CompiledDocumentTypeMatch[];
+        default: DocumentType;
     };
     fields: CompiledField[];
     blocks: CompiledBlock[];
     items: CompiledItems | null;
+    taxLines: CompiledTaxLines | null;
     notes: CompiledNotes | null;
     /** Patterns that only compiled without the `u` flag (kept as information for the caller). */
     warnings: string[];
