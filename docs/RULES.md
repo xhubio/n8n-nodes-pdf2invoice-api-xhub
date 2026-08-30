@@ -10,7 +10,7 @@ The node reads the text that n8n's core node **Extract from File** (operation *P
 
 ## Presets
 
-`generic-invoice-de` and `generic-credit-note-de` read typical Word/Excel documents with **German or English labels** (`Rechnungsnummer` / `Invoice No.`, `Rechnungsempfänger` / `Bill to`, `Nettobetrag` / `Net total`, `USt` / `VAT`, …) and **German number and date formats** (`1.500,00 EUR`, `14.07.2026`, `14. Juli 2026`). Copy a preset into *Custom Rules (JSON)* to adapt it to a layout.
+Four presets — `generic-invoice-de`, `generic-credit-note-de`, `generic-partial-invoice-de` (Teil-/Abschlagsrechnung with prepaid instalments, amount due and a document allowance) and `generic-correction-de` (Rechnungskorrektur with the referenced invoice; a Storno lands as credit note) — read typical Word/Excel documents with **German or English labels** (`Rechnungsnummer` / `Invoice No.`, `Rechnungsempfänger` / `Bill to`, `Nettobetrag` / `Net total`, `USt` / `VAT`, …) and **German number and date formats** (`1.500,00 EUR`, `14.07.2026`, `14. Juli 2026`). Copy a preset into *Custom Rules (JSON)* to adapt it to a layout.
 
 ## Shape
 
@@ -33,6 +33,7 @@ The node reads the text that n8n's core node **Extract from File** (operation *P
     "exclude": ["^(?:Nettobetrag|USt|Gesamtbetrag|\\+)"],
     "collectAs": null
   },
+  "taxLines": { "line": "^\\+\\s*USt\\.?\\s*(?<taxRate>[\\d,]+)\\s*%\\s*(?<taxAmount>-?[\\d.,]+)\\s*EUR$" },
   "notes": { "lines": "^(?:Leistungszeitraum|Referenz)\\s*:" }
 }
 ```
@@ -49,7 +50,21 @@ The node reads the text that n8n's core node **Extract from File** (operation *P
 
 ### `documentType`
 
-`creditNote` / `invoice`: line patterns; a unit matching `invoice` is an invoice, else one matching `creditNote` is a credit note, else `default`. The result lands in `document.type` and `fields.documentType`. **Assemble Invoice** turns a credit note into `type: "credit_note"` with positive amounts (EN 16931 / BR-27).
+`match`: an ordered list of `{ "type", "pattern" }`. Every entry is tested over all lines of the unit and the **first entry with a match wins**, whatever the line order — put specific labels before generic ones (`Teilrechnung` before `Rechnung`). `type` is one of the API's document types with its BT-3 code: `invoice` (380), `credit_note` (381), `correction` (384), `partial` (326), `partial_construction` (875), `partial_final_construction` (876), `final_construction` (877), `proforma` (325 — rejected by XRechnung), `self_billed` (389). The legacy keys `invoice` / `creditNote` still work and are tried *after* `match` (in that order); `default` may be any type. The result lands in `document.type` and `fields.documentType`.
+
+**Assemble Invoice** treats `credit_note` as the only type that carries the sign: a credit note printed with negative amounts becomes positive amounts under type 381 (BR-27), a credit note printed positive stays positive, and a re-charged line inside a credit note becomes a negative-quantity line. Every other type keeps the printed sign — a `correction` is the corrected document, a reversal is usually a credit note. Which label means which type is a decision of the rule set: outside construction an Abschlags- or Schlussrechnung is an `invoice` (380) that reports the instalments already paid via `prepaidAmount` (BT-113); `partial` (326) is a partial invoice for a delivered instalment; the VOB codes are set explicitly:
+
+```jsonc
+"documentType": {
+  "match": [
+    { "type": "partial_construction", "pattern": "^Abschlagsrechnung" },
+    { "type": "partial_final_construction", "pattern": "^Teilschlussrechnung" },
+    { "type": "final_construction", "pattern": "^Schlussrechnung" },
+    { "type": "credit_note", "pattern": "^(?:Storno|Gutschrift)" }
+  ],
+  "default": "invoice"
+}
+```
 
 ### `fields`
 
@@ -70,6 +85,7 @@ Patterns are compiled with the `u` flag. A pattern that is only valid without it
 | `id` | all whitespace removed — for numbers the text layer split (`RE- 2026 -0042` → `RE-2026-0042`) |
 | `number-de` | `1.500,00` → 1500 · `1,500.00` → 1500 · `-1.991,11` → -1991.11 · `12,5` → 12.5 |
 | `date-de` | `14. Juli 2026`, `14.07.2026`, `2026-07-14` → `2026-07-14` |
+| `period-de` | `01.07.2026 – 31.07.2026`, `1. Juli 2026 bis 31. Juli 2026`, `Juli 2026`, `07/2026`, `2026-07` → `{ start, end }`; one date → a one-day period; a dangling `–` / `bis` (the second date is on the next line) → `null` |
 | `vat-id` | `DE 123 456 788` → `DE123456788` (shape-checked) |
 | `iban` | spaces removed, upper-case, shape-checked |
 | `address-de` | block lines → `{ name, street, postalCode, city, countryCode }` |
@@ -81,7 +97,11 @@ Lines *after* the line matching `start`, up to (excluding) the line matching `en
 
 ### `items`
 
-`line`: a pattern with named groups — `netAmount` (required), `description`, `quantity`, `unitPrice`, `taxRate`, `unit`. Every line that matches `line` and none of `exclude` becomes an item; `exclude` is where totals and headers go. `collectAs`: when no line matches, one collection item over the stated amount (`amountField` names a field, e.g. `subtotal`) — for documents whose attachment does not add up line by line. Items without a captured `unit` carry `unit: null` — **Assemble Invoice** fills in its *Defaults › Unit* (`C62`).
+`line`: a pattern with named groups — `netAmount` (required), `description`, `quantity`, `unitPrice`, `taxRate`, `unit`. Every line that matches `line` and none of `exclude` becomes an item; `exclude` is where totals and headers go. `collectAs`: when no line matches, one collection item over the stated amount (`amountField` names a field, e.g. `subtotal`) — for documents whose attachment does not add up line by line. Items without a captured `unit` carry `unit: null` — **Assemble Invoice** fills in its *Defaults › Unit* (`C62`). A printed negative quantity stays negative.
+
+### `taxLines`
+
+`line`: a pattern with the named groups `taxRate` and `taxAmount` (required) and `netAmount` (optional) — the printed VAT breakdown (`+ USt. 19 % 389,50 EUR`, `USt 7 % auf 50,00 EUR 3,50 EUR`). Every matching line becomes an entry of `fields.taxBreakdown`, as printed; `exclude` works like in `items`. **Assemble Invoice** merges the entries per rate and builds `taxSummary` from them: the tax of a rate is base × rate (BR-S-09), never the sum of line taxes. A document with two rates needs its line items to name their rate (`taxRate` group in `items.line`) or a printed net base per rate — without either, `taxBreakdown[i].netAmount` lands in `missing[]` and Assemble says which row it cannot build. When no item line matches, `collectAs` emits one collection item per breakdown row that carries a net base, so the lines per rate exist (BR-S-08).
 
 ### `notes`
 
@@ -95,7 +115,7 @@ One item per document:
 {
   "documentsFound": 2,
   "document": { "index": 1, "pageRange": [1, 1], "type": "invoice" },
-  "fields": { "invoiceNumber": "RE-2026-0042", "issueDate": "2026-07-14", "total": 2439.5, "items": [ … ], "buyerAddress": { … }, "notes": "…", "documentType": "invoice" },
+  "fields": { "invoiceNumber": "RE-2026-0042", "issueDate": "2026-07-14", "total": 2439.5, "items": [ … ], "taxBreakdown": [ { "taxRate": 19, "netAmount": null, "taxAmount": 389.5 } ], "servicePeriod": { "start": "2026-07-01", "end": "2026-07-31" }, "buyerAddress": { … }, "notes": "…", "documentType": "invoice" },
   "missing": [],
   "missingRequired": [],
   "warnings": []
@@ -104,11 +124,11 @@ One item per document:
 
 ## Field names Assemble Invoice understands
 
-`invoiceNumber`, `issueDate`, `dueDate`, `currency`, `orderNumber`, `buyerReference`, `sellerVatId`, `subtotal`, `taxRate`, `taxAmount`, `total`, `items[]`, `buyerAddress` (address object or lines), `notes`, `documentType`. Anything else is carried along but ignored.
+`invoiceNumber`, `issueDate`, `dueDate`, `deliveryDate`, `currency`, `orderNumber`, `contractNumber`, `projectNumber`, `buyerReference`, `sellerVatId`, `subtotal` (BT-106, the line sum), `taxableAmount` (BT-109, the base after an allowance), `taxRate`, `taxAmount`, `total`, `items[]`, `taxBreakdown[]`, `buyerAddress` (address object or lines), `notes`, `documentType`, `referencedInvoiceNumber` / `referencedInvoiceDate` (BT-25/26 — a credit note or correction without them gets a `PDF2INV_REFERENCE_MISSING` warning), `servicePeriod` (`{ start, end }` from `period-de`) or `servicePeriodStart` / `servicePeriodEnd`, `prepaidAmount` (BT-113, gross, sign ignored), `amountDue` (checked against gross − prepaid, not sent), `allowanceAmount` / `allowancePercentage` / `allowanceReason` (one document-level allowance on a single-rate document), `taxCategoryCode` / `taxExemptionReason` / `taxExemptionReasonCode` (for 0 % rows: `E`, `AE`, `K`, …; `AE` needs the buyer VAT ID). Anything else is carried along but ignored.
 
 ## Not in v0
 
-Column coordinates, multi-column layouts, tables spanning pages, OCR. For Word/Excel-generated documents — labels and values on one line, one item per line — v0 is enough. Two bundled presets show the shape: `generic-invoice-de`, `generic-credit-note-de`.
+Column coordinates, multi-column layouts, tables spanning pages, OCR. For Word/Excel-generated documents — labels and values on one line, one item per line — v0 is enough. Four bundled presets show the shape: `generic-invoice-de`, `generic-credit-note-de`, `generic-partial-invoice-de`, `generic-correction-de`.
 
 ## Regex safety
 

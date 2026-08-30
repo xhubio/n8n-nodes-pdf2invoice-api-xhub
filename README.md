@@ -22,7 +22,7 @@ Companies that still write invoices in Word or Excel must send e-invoices from 2
 |---|---|
 | **Normalize Text** | Cleans the pages of *Extract from File* (hyphenation, spaces, blank lines), flags scans without text layer, reads PDF metadata |
 | **Extract Fields** | Reads fields, address block, line items and notes with a rule set — **one item per document**; a PDF may carry several invoices |
-| **Assemble Invoice** | Builds the EN 16931 `invoice` object from fields + seller + buyer/customer table, recomputes totals, checks BR-DE-1/2/15, BR-27, PEPPOL-R008 — returns `ok` and `checks[]` |
+| **Assemble Invoice** | Builds the EN 16931 `invoice` object from fields + seller + buyer/customer table — invoice, credit note, correction, partial and construction invoices, several VAT rates, prepaid amounts, one document allowance, referenced invoice, service period — recomputes totals (BR-S-09, BR-CO-16), checks BR-DE-1/2/15, BR-27, PEPPOL-R008 and returns `ok` and `checks[]` |
 | **Fingerprint** | SHA-256 over the canonical invoice data — **identical to the `payloadHash` the API returns** — and a stable file name |
 | **Check Duplicate** | Looks the fingerprint up in a JSON-Lines log: was this exact document processed before? |
 
@@ -46,7 +46,7 @@ Requires Node.js **≥ 22.0**. For Validate/Generate install `n8n-nodes-invoice-
 
 1. **Extract from File** (operation *PDF*, *Join Pages* **off**) on the incoming PDF.
 2. **PDF → Invoice (xhub) › Normalize Text** — defaults read `$json.text`, `$json.info`, `$json.metadata`.
-3. **› Extract Fields** — pick the preset *Generic Invoice (DE)* to see the shape, then copy it into *Custom Rules* and adapt the patterns to your template (enable *Include Unit Text* to see what the rules see). The *Rules* selector is a fixed choice, not an expression — per-department rule sets go into *Custom Rules (JSON)* as an expression such as `{{ $json.department.rules }}`; every distinct rule set is compiled once per run.
+3. **› Extract Fields** — pick a preset (*Generic Invoice*, *Credit Note*, *Partial Invoice* or *Correction (DE)*) to see the shape, then copy it into *Custom Rules* and adapt the patterns to your template (enable *Include Unit Text* to see what the rules see). The *Rules* selector is a fixed choice, not an expression — per-department rule sets go into *Custom Rules (JSON)* as an expression such as `{{ $json.department.rules }}`; every distinct rule set is compiled once per run.
 4. **› Assemble Invoice** — paste your seller (address, VAT ID, contact, bank account) and a customer table `{ "<buyer name lower-case>": { email, leitwegId } }`. E-mail and Leitweg-ID are never printed on a PDF; they must come from here.
 5. **invoice-api.xhub › Validate** with `{{ $json.invoice }}`; gate on `valid` (and `results[]` for format-level rules).
 6. **› Fingerprint** → **Read/Write Files from Disk** (your log) → **› Check Duplicate** → IF `duplicate` is false → **invoice-api.xhub › Generate** → store as `{{ $json.fileName }}`, send, append a log line `{ "status": "ok", "payloadHash": … }`.
