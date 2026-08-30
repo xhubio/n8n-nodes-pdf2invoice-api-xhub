@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Pdf2Invoice = void 0;
+exports.Pdf2InvoiceXhub = void 0;
 const n8n_workflow_1 = require("n8n-workflow");
 const actions = __importStar(require("./actions"));
 /**
@@ -43,7 +43,7 @@ const actions = __importStar(require("./actions"));
  * Everything runs locally in n8n — no credentials, no network, no runtime
  * dependencies. Validate and Generate stay with n8n-nodes-invoice-api-xhub.
  */
-class Pdf2Invoice {
+class Pdf2InvoiceXhub {
     description = {
         displayName: 'PDF → Invoice (xhub)',
         name: 'pdf2InvoiceXhub',
@@ -132,5 +132,5 @@ class Pdf2Invoice {
         return [returnData];
     }
 }
-exports.Pdf2Invoice = Pdf2Invoice;
+exports.Pdf2InvoiceXhub = Pdf2InvoiceXhub;
 //# sourceMappingURL=Pdf2InvoiceXhub.node.js.map

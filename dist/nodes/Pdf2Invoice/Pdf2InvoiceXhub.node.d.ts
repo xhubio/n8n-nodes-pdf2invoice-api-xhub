@@ -6,7 +6,7 @@ import type { IExecuteFunctions, INodeExecutionData, INodeType, INodeTypeDescrip
  * Everything runs locally in n8n — no credentials, no network, no runtime
  * dependencies. Validate and Generate stay with n8n-nodes-invoice-api-xhub.
  */
-export declare class Pdf2Invoice implements INodeType {
+export declare class Pdf2InvoiceXhub implements INodeType {
     description: INodeTypeDescription;
     execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]>;
 }

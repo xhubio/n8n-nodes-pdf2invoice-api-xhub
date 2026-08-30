@@ -1,9 +1,9 @@
-import { Pdf2Invoice } from '../nodes/Pdf2Invoice/Pdf2InvoiceXhub.node';
+import { Pdf2InvoiceXhub } from '../nodes/Pdf2Invoice/Pdf2InvoiceXhub.node';
 import { INVOICE_TEXT } from './fixtures/texts';
 import { createMockExecuteFunctions, createMockItem } from './helpers/mockExecuteFunctions';
 
-describe('Pdf2Invoice node', () => {
-	const node = new Pdf2Invoice();
+describe('Pdf2InvoiceXhub node', () => {
+	const node = new Pdf2InvoiceXhub();
 
 	it('describes five operations, no credentials, no network', () => {
 		const op = node.description.properties.find((p) => p.name === 'operation');
