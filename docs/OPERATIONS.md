@@ -24,13 +24,13 @@ Output: `text` (cleaned pages, array), `pages[{index,text,chars}]`, `stats{pages
 | Parameter | Default | |
 |---|---|---|
 | Pages | `={{ $json.text }}` | String, array of strings or `[{ text }]` |
-| Rules | Generic Invoice (DE) | Preset or **Custom Rules (JSON)** — see [RULES.md](RULES.md). The *Rules* selector itself cannot be an expression (n8n passes expressions on option parameters through unresolved); to switch rule sets per item, choose *Custom Rules (JSON)* and put the expression (e.g. `{{ $json.department.rules }}`) into the JSON field |
+| Rules | Generic Invoice (DE) | Preset or **Custom Rules (JSON)** — see [RULES.md](RULES.md). The *Rules* selector itself cannot be an expression (n8n passes expressions on option parameters through unresolved); to switch rule sets per item, choose *Custom Rules (JSON)* and put the expression (e.g. `{{ $json.department.rules }}`) into the JSON field — every distinct rule set is compiled once per run |
 | Options › Likely Scanned | false | Set to `={{ $json.stats.isLikelyScanned }}`: a scan fails with a clear message |
 | Options › When No Document Is Found | Emit Empty Item (`item`) | or Skip Item (`skip`) / Throw Error (`error`) — the value names are what you see in expressions |
 | Options › Include Unit Text | false | Adds `unitText` for debugging rules |
 | Options › Include Input Fields | false | |
 
-Output: **one item per document** — `documentsFound`, `document{index,pageRange,type}`, `fields`, `missing[]`, `missingRequired[]`, `warnings[]`.
+Output: **one item per document** — `documentsFound`, `document{index,pageRange,type}`, `fields`, `missing[]`, `missingRequired[]`, `warnings[]`. The empty item of *Emit Empty Item* carries the same keys (`documentsFound: 0`, `document: null`).
 
 ## Assemble Invoice
 
@@ -78,9 +78,9 @@ Output: `payloadHash` (SHA-256 over the canonical JSON — **equals the `payload
 
 | Parameter | Default | |
 |---|---|---|
-| Payload Hash | `={{ $json.payloadHash }}` | |
+| Payload Hash | `={{ $json.payloadHash }}` | the full `payloadHash` or the `shortHash` (at least 8 hex characters) |
 | Log From | Binary Property (`data`) | a JSON-Lines file read with *Read/Write Files from Disk*; missing = empty log |
 | | Text | the log as text |
-| Options | `hashField` payloadHash, `fallbackHashField` fingerprint, `statusField` status, `okValues` ok,generated,sent | |
+| Options | `hashField` payloadHash, `fallbackHashField` fingerprint, `statusField` status, `okValues` ok,generated,sent | a log line matches when either field holds the full hash or its short form |
 
 Output: `duplicate`, `previous` (the matching log line), `logFound`, `logEntries`.

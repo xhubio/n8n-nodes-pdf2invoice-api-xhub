@@ -145,6 +145,7 @@ function compileRules(rules) {
             end: rule.end ? compile(`${path}.end`, rule.end, rule.flags, warnings) : null,
             maxLines: rule.maxLines ?? 8,
             transform,
+            required: Boolean(rule.required),
         };
     });
     let items = null;

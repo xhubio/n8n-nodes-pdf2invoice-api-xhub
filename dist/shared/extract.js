@@ -100,7 +100,7 @@ function readItems(lines, rules, fields) {
             position: items.length + 1,
             description: (0, transforms_de_1.textValue)(g.description)?.replace(/[,;:]$/, '') ?? `Item ${items.length + 1}`,
             quantity: quantity && quantity > 0 ? quantity : 1,
-            unit: (0, transforms_de_1.textValue)(g.unit) ?? 'C62',
+            unit: (0, transforms_de_1.textValue)(g.unit) ?? null,
             unitPrice: g.unitPrice !== undefined ? (0, transforms_de_1.parseNumberDe)(g.unitPrice) : null,
             netAmount,
             taxRate: g.taxRate !== undefined ? (0, transforms_de_1.parseNumberDe)(g.taxRate) : null,
@@ -113,7 +113,7 @@ function readItems(lines, rules, fields) {
                 position: 1,
                 description: it.collectAs.description,
                 quantity: 1,
-                unit: 'C62',
+                unit: null,
                 unitPrice: null,
                 netAmount: amount,
                 taxRate: null,
@@ -143,6 +143,10 @@ function detectType(lines, rules) {
     if (creditNote && lines.some((l) => creditNote.test(l)))
         return 'credit_note';
     return fallback;
+}
+/** Names of the fields and blocks marked `required`. */
+function requiredNames(rules) {
+    return new Set([...rules.fields, ...rules.blocks].filter((r) => r.required).map((r) => r.name));
 }
 /** Extract all documents from the given pages. Units without the `skipWithout` field are dropped. */
 function extractDocuments(pages, rules) {
@@ -183,8 +187,8 @@ function extractDocuments(pages, rules) {
             fields.notes = notes;
         const type = detectType(lines, rules);
         fields.documentType = type;
-        // required fields first, then the rest — a reader sees what stops the document at once
-        const required = new Set(rules.fields.filter((f) => f.required).map((f) => f.name));
+        // required fields and blocks first, then the rest — a reader sees what stops the document at once
+        const required = requiredNames(rules);
         missing.sort((a, b) => Number(required.has(b)) - Number(required.has(a)));
         documents.push({
             document: { index: documents.length + 1, pageRange: unit.pageRange, type },
@@ -197,7 +201,7 @@ function extractDocuments(pages, rules) {
 }
 /** Names of required fields that are missing in a document. */
 function missingRequired(doc, rules) {
-    const required = new Set(rules.fields.filter((f) => f.required).map((f) => f.name));
+    const required = requiredNames(rules);
     return doc.missing.filter((name) => required.has(name));
 }
 //# sourceMappingURL=extract.js.map

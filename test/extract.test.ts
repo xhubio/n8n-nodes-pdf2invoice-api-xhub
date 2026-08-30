@@ -46,6 +46,8 @@ describe('extract — generic invoice preset', () => {
 			['Reisekosten', 1, null, 250],
 			['Dokumentation', 3, 100, 300],
 		]);
+		// no unit captured → null; Assemble Invoice applies its default (C62)
+		expect(items.map((i) => i.unit)).toEqual([null, null, null]);
 	});
 
 	it('handles the numeric date and a document number split by the text layer', () => {
@@ -163,5 +165,82 @@ describe('extract — separator mode and scopes', () => {
 		expect(d.document.pageRange).toEqual([1, 2]);
 		expect(d.fields.firstAmount).toBe(1500);
 		expect(d.fields.lastAmount).toBe(2439.5);
+	});
+});
+
+describe('extract — text blocks, notes between markers, item groups, required blocks', () => {
+	const TEXT = `Lieferadresse:
+Beispiel Kunde AG
+Beispielweg 5
+54321 Beispielstadt
+Hinweise:
+Zahlbar innerhalb von 14 Tagen.
+Bitte Rechnungsnummer angeben.
+Ende der Hinweise
+Pos 1 Beratung 2 Std 150,00 300,00 EUR 19 %
+Pos 2 Fahrt 1 Pausch 80,00 80,00 EUR 7 %
+Summe 380,00 EUR
+Referenz: A-1
+Referenz: A-2`;
+
+	const rules = loadRules({
+		version: 1,
+		pageSplit: { mode: 'none' },
+		fields: {
+			orderNumber: { anchor: 'Bestellnummer' },
+			ref: { anchor: 'Referenz', occurrence: 'last' },
+			total: { pattern: '^Summe\\s+(?<v>[\\d.,]+)\\s*EUR$', transform: 'number-de' },
+		},
+		blocks: {
+			shipTo: { start: '^Lieferadresse:$', end: '^Hinweise:$', transform: 'text' },
+			invoiceTo: { start: '^Rechnungsadresse:$', maxLines: 3, required: true },
+		},
+		items: {
+			line: '^Pos \\d+ (?<description>.+?) (?<quantity>\\d+) (?<unit>\\S+) (?<unitPrice>[\\d.,]+) (?<netAmount>[\\d.,]+) EUR (?<taxRate>\\d+) %$',
+			exclude: ['^Summe'],
+		},
+		notes: { between: { start: '^Hinweise:$', end: '^Ende der Hinweise$' } },
+	});
+	const [doc] = extractDocuments([TEXT], rules);
+
+	it('reads the last occurrence in line scope and a block as text', () => {
+		expect(doc.fields.ref).toBe('A-2');
+		expect(doc.fields.total).toBe(380);
+		expect(doc.fields.shipTo).toBe('Beispiel Kunde AG\nBeispielweg 5\n54321 Beispielstadt');
+	});
+
+	it('collects notes between two markers', () => {
+		expect(doc.fields.notes).toBe(
+			'Zahlbar innerhalb von 14 Tagen.\nBitte Rechnungsnummer angeben.',
+		);
+	});
+
+	it('reads unit and tax rate from the item line', () => {
+		expect(doc.fields.items).toEqual([
+			{
+				position: 1,
+				description: 'Beratung',
+				quantity: 2,
+				unit: 'Std',
+				unitPrice: 150,
+				netAmount: 300,
+				taxRate: 19,
+			},
+			{
+				position: 2,
+				description: 'Fahrt',
+				quantity: 1,
+				unit: 'Pausch',
+				unitPrice: 80,
+				netAmount: 80,
+				taxRate: 7,
+			},
+		]);
+	});
+
+	it('lists a required block that is not found in missingRequired, ahead of optional fields', () => {
+		expect(doc.fields.invoiceTo).toBeNull();
+		expect(doc.missing).toEqual(['invoiceTo', 'orderNumber']);
+		expect(missingRequired(doc, rules)).toEqual(['invoiceTo']);
 	});
 });

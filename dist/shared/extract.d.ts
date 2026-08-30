@@ -11,7 +11,8 @@ export interface ExtractedItem {
     position: number;
     description: string;
     quantity: number;
-    unit: string;
+    /** Unit code when the line pattern captured one — Assemble Invoice applies its default otherwise. */
+    unit: string | null;
     unitPrice: number | null;
     netAmount: number | null;
     taxRate: number | null;

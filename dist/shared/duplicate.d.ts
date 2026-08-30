@@ -7,7 +7,7 @@
  * and the same hash means this exact document was already processed.
  */
 export interface DuplicateOptions {
-    /** Field in the log line that holds the fingerprint. Default `payloadHash`. */
+    /** Field in the log line that holds the fingerprint (full `payloadHash` or `shortHash`). Default `payloadHash`. */
     hashField?: string;
     /** Older log lines may carry the fingerprint under another name (e.g. `fingerprint`). */
     fallbackHashField?: string;
@@ -23,5 +23,11 @@ export interface DuplicateResult {
     entries: number;
 }
 export declare function parseJsonLines(text: unknown): Record<string, unknown>[];
+/**
+ * Two fingerprints denote the same document when they are equal or one is the
+ * short form of the other — a prefix of at least 8 hex characters, whatever
+ * length Fingerprint's *Short Hash Length* was set to. Case-insensitive.
+ */
+export declare function sameFingerprint(a: unknown, b: unknown): boolean;
 export declare function findDuplicate(logText: unknown, hash: string, options?: DuplicateOptions): DuplicateResult;
 //# sourceMappingURL=duplicate.d.ts.map

@@ -13,7 +13,8 @@ export interface ExtractedItem {
 	position: number;
 	description: string;
 	quantity: number;
-	unit: string;
+	/** Unit code when the line pattern captured one — Assemble Invoice applies its default otherwise. */
+	unit: string | null;
 	unitPrice: number | null;
 	netAmount: number | null;
 	taxRate: number | null;
@@ -138,7 +139,7 @@ function readItems(
 			position: items.length + 1,
 			description: textValue(g.description)?.replace(/[,;:]$/, '') ?? `Item ${items.length + 1}`,
 			quantity: quantity && quantity > 0 ? quantity : 1,
-			unit: textValue(g.unit) ?? 'C62',
+			unit: textValue(g.unit) ?? null,
 			unitPrice: g.unitPrice !== undefined ? parseNumberDe(g.unitPrice) : null,
 			netAmount,
 			taxRate: g.taxRate !== undefined ? parseNumberDe(g.taxRate) : null,
@@ -151,7 +152,7 @@ function readItems(
 				position: 1,
 				description: it.collectAs.description,
 				quantity: 1,
-				unit: 'C62',
+				unit: null,
 				unitPrice: null,
 				netAmount: amount,
 				taxRate: null,
@@ -180,6 +181,11 @@ function detectType(lines: string[], rules: CompiledRules): 'invoice' | 'credit_
 	if (invoice && lines.some((l) => invoice.test(l))) return 'invoice';
 	if (creditNote && lines.some((l) => creditNote.test(l))) return 'credit_note';
 	return fallback;
+}
+
+/** Names of the fields and blocks marked `required`. */
+function requiredNames(rules: CompiledRules): Set<string> {
+	return new Set([...rules.fields, ...rules.blocks].filter((r) => r.required).map((r) => r.name));
 }
 
 /** Extract all documents from the given pages. Units without the `skipWithout` field are dropped. */
@@ -225,8 +231,8 @@ export function extractDocuments(pages: string[], rules: CompiledRules): Extract
 		const type = detectType(lines, rules);
 		fields.documentType = type;
 
-		// required fields first, then the rest — a reader sees what stops the document at once
-		const required = new Set(rules.fields.filter((f) => f.required).map((f) => f.name));
+		// required fields and blocks first, then the rest — a reader sees what stops the document at once
+		const required = requiredNames(rules);
 		missing.sort((a, b) => Number(required.has(b)) - Number(required.has(a)));
 
 		documents.push({
@@ -242,6 +248,6 @@ export function extractDocuments(pages: string[], rules: CompiledRules): Extract
 
 /** Names of required fields that are missing in a document. */
 export function missingRequired(doc: ExtractedDocument, rules: CompiledRules): string[] {
-	const required = new Set(rules.fields.filter((f) => f.required).map((f) => f.name));
+	const required = requiredNames(rules);
 	return doc.missing.filter((name) => required.has(name));
 }

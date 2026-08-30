@@ -2,7 +2,7 @@
 
 A rule set is a JSON document that tells **Extract Fields** where the values of one document layout sit and how to read them. One rule set per layout (per Word/Excel template). Rule sets are data, not code: a new customer or department means a new JSON, not a new Code node.
 
-**Contract:** a rule that does not match yields `null` — never a guess — and the field name lands in `missing[]`. Required fields that are missing are listed first (`missingRequired` in the node output).
+**Contract:** a rule that does not match yields `null` — never a guess — and the field name lands in `missing[]`. Required fields and blocks that are missing are listed first (`missingRequired` in the node output).
 
 ## Where the text comes from
 
@@ -77,11 +77,11 @@ Patterns are compiled with the `u` flag. A pattern that is only valid without it
 
 ### `blocks`
 
-Lines *after* the line matching `start`, up to (excluding) the line matching `end` or `maxLines` (default 8). `transform`: `address-de`, `lines` (default) or `text`. Anchor blocks on a stable label (`Rechnungsempfänger:`), not on the date — templates move dates around.
+Lines *after* the line matching `start`, up to (excluding) the line matching `end` or `maxLines` (default 8). `transform`: `address-de`, `lines` (default) or `text`. A block whose `start` line is not found or that stays empty yields `null` and its name in `missing[]`; with `required: true` it is listed in `missingRequired` as well. Anchor blocks on a stable label (`Rechnungsempfänger:`), not on the date — templates move dates around.
 
 ### `items`
 
-`line`: a pattern with named groups — `netAmount` (required), `description`, `quantity`, `unitPrice`, `taxRate`, `unit`. Every line that matches `line` and none of `exclude` becomes an item; `exclude` is where totals and headers go. `collectAs`: when no line matches, one collection item over the stated amount (`amountField` names a field, e.g. `subtotal`) — for documents whose attachment does not add up line by line.
+`line`: a pattern with named groups — `netAmount` (required), `description`, `quantity`, `unitPrice`, `taxRate`, `unit`. Every line that matches `line` and none of `exclude` becomes an item; `exclude` is where totals and headers go. `collectAs`: when no line matches, one collection item over the stated amount (`amountField` names a field, e.g. `subtotal`) — for documents whose attachment does not add up line by line. Items without a captured `unit` carry `unit: null` — **Assemble Invoice** fills in its *Defaults › Unit* (`C62`).
 
 ### `notes`
 

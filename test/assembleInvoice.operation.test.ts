@@ -68,4 +68,47 @@ describe('assembleInvoice.operation', () => {
 			/Fields must be a JSON object/,
 		);
 	});
+
+	it('applies Defaults › Unit to items without a captured unit', async () => {
+		const fn = createMockExecuteFunctions({
+			nodeParameters: {
+				fields,
+				documentType: 'auto',
+				seller: SELLER,
+				buyerSource: 'customers',
+				customers: CUSTOMERS,
+				defaults: { unit: 'HUR' },
+				options: {},
+			},
+		});
+		const [out] = await execute.call(fn, [createMockItem()]);
+		const items = (out.json.invoice as { items: Array<{ unit: string }> }).items;
+		expect(items).toHaveLength(3);
+		expect(items.map((p) => p.unit)).toEqual(['HUR', 'HUR', 'HUR']);
+	});
+
+	it('emits a failure item with continueOnFail when seller or customer table is no object', async () => {
+		const base = {
+			fields,
+			documentType: 'auto',
+			buyerSource: 'customers',
+			defaults: {},
+			options: {},
+		};
+		const badSeller = createMockExecuteFunctions({
+			nodeParameters: { ...base, seller: 'Musterfirma GmbH', customers: CUSTOMERS },
+			continueOnFail: true,
+		});
+		const [failed] = await execute.call(badSeller, [createMockItem()]);
+		expect(failed.json).toMatchObject({ success: false, ok: false });
+		expect(String(failed.json.error)).toMatch(/Seller must be a JSON object/);
+		expect(failed.pairedItem).toEqual({ item: 0 });
+
+		const badTable = createMockExecuteFunctions({
+			nodeParameters: { ...base, seller: SELLER, customers: 'nope' },
+			continueOnFail: true,
+		});
+		const [failedTable] = await execute.call(badTable, [createMockItem()]);
+		expect(String(failedTable.json.error)).toMatch(/Customer Table must be a JSON object/);
+	});
 });

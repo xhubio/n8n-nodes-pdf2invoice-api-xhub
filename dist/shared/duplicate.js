@@ -9,6 +9,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.parseJsonLines = parseJsonLines;
+exports.sameFingerprint = sameFingerprint;
 exports.findDuplicate = findDuplicate;
 function parseJsonLines(text) {
     return String(text ?? '')
@@ -26,20 +27,34 @@ function parseJsonLines(text) {
     })
         .filter((v) => v !== null);
 }
+/**
+ * Two fingerprints denote the same document when they are equal or one is the
+ * short form of the other — a prefix of at least 8 hex characters, whatever
+ * length Fingerprint's *Short Hash Length* was set to. Case-insensitive.
+ */
+function sameFingerprint(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string')
+        return false;
+    const x = a.trim().toLowerCase();
+    const y = b.trim().toLowerCase();
+    if (!x || !y)
+        return false;
+    if (x === y)
+        return true;
+    const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+    return short.length >= 8 && long.startsWith(short);
+}
 function findDuplicate(logText, hash, options = {}) {
     const hashField = options.hashField ?? 'payloadHash';
     const fallback = options.fallbackHashField ?? 'fingerprint';
     const statusField = options.statusField ?? 'status';
     const ok = new Set((options.okValues ?? ['ok', 'generated', 'sent']).map((v) => v.toLowerCase()));
     const entries = parseJsonLines(logText);
-    const short = hash.slice(0, 8);
     const previous = entries.find((e) => {
         const status = String(e[statusField] ?? '').toLowerCase();
         if (!ok.has(status))
             return false;
-        const h = e[hashField];
-        const f = e[fallback];
-        return h === hash || (typeof f === 'string' && (f === hash || f === short));
+        return sameFingerprint(e[hashField], hash) || sameFingerprint(e[fallback], hash);
     }) ?? null;
     return { duplicate: previous !== null, previous, entries: entries.length };
 }

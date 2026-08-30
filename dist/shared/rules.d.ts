@@ -36,6 +36,8 @@ export interface BlockRule {
     flags?: string;
     /** Default `lines`. `address-de` returns a structured address. */
     transform?: 'address-de' | 'lines' | 'text';
+    /** A block that is not found or stays empty lands in `missingRequired`. */
+    required?: boolean;
 }
 export interface CollectAsRule {
     /** Description of the single collection item. */
@@ -44,7 +46,7 @@ export interface CollectAsRule {
     amountField: string;
 }
 export interface ItemsRule {
-    /** Line pattern with named groups: description, netAmount (required), quantity, unitPrice, taxRate. */
+    /** Line pattern with named groups: description, netAmount (required), quantity, unit, unitPrice, taxRate. */
     line: string;
     /** Lines matching any of these are never items (totals, headers). */
     exclude?: string[];
@@ -108,6 +110,7 @@ export interface CompiledBlock {
     end: RegExp | null;
     maxLines: number;
     transform: 'address-de' | 'lines' | 'text';
+    required: boolean;
 }
 export interface CompiledItems {
     line: RegExp;

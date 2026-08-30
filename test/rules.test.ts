@@ -50,4 +50,19 @@ describe('rules', () => {
 		expect(c.fields[1].regex.flags).not.toContain('u');
 		expect(c.warnings[0]).toMatch(/fields\.d: compiled without the u flag/);
 	});
+
+	it('compiles the required flag of blocks and rejects unknown presets by name', () => {
+		const c = loadRules({
+			version: 1,
+			fields: { a: { anchor: 'x' } },
+			blocks: { b: { start: '^x', maxLines: 2, required: true }, c: { start: '^y', end: '^z' } },
+		});
+		expect(c.blocks.map((b) => [b.name, b.required])).toEqual([
+			['b', true],
+			['c', false],
+		]);
+		expect(() => getPreset('nope')).toThrow(
+			/Unknown preset "nope"\. Known presets: generic-invoice-de, generic-credit-note-de\./,
+		);
+	});
 });

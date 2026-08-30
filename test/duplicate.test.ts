@@ -1,4 +1,4 @@
-import { findDuplicate, parseJsonLines } from '../shared/duplicate';
+import { findDuplicate, parseJsonLines, sameFingerprint } from '../shared/duplicate';
 
 const HASH = 'c14c49dd5766777517361d4cc564641d6fa45e78a7ba9f1d549be07833d91be8';
 const LOG = [
@@ -41,5 +41,20 @@ describe('duplicate', () => {
 				.duplicate,
 		).toBe(true);
 		expect(findDuplicate(log, HASH).duplicate).toBe(false);
+	});
+
+	it('matches short and full fingerprints in either direction, whatever the short length', () => {
+		const shortLog = JSON.stringify({ status: 'ok', payloadHash: HASH.slice(0, 12) });
+		expect(findDuplicate(shortLog, HASH).duplicate).toBe(true);
+		const fullLog = JSON.stringify({ status: 'ok', payloadHash: HASH });
+		expect(findDuplicate(fullLog, HASH.slice(0, 8)).duplicate).toBe(true);
+		expect(findDuplicate(fullLog, HASH.slice(0, 8).toUpperCase()).duplicate).toBe(true);
+		// fewer than 8 characters never count as a fingerprint
+		expect(findDuplicate(fullLog, 'c14c').duplicate).toBe(false);
+		expect(sameFingerprint('abcdefgh', 'abcdefgh1234')).toBe(true);
+		expect(sameFingerprint('abcdefg', 'abcdefg1234')).toBe(false);
+		expect(sameFingerprint('abcdefgh1234', 'abcdefgh')).toBe(true);
+		expect(sameFingerprint(null, HASH)).toBe(false);
+		expect(sameFingerprint('', '')).toBe(false);
 	});
 });

@@ -44,5 +44,41 @@ describe('checkDuplicate.operation', () => {
 			nodeParameters: { payloadHash: 'zzz', logSource: 'text', log: LOG, options: {} },
 		});
 		await expect(execute.call(bad, [createMockItem()])).rejects.toThrow(/hex string/);
+
+		const short = createMockExecuteFunctions({
+			nodeParameters: { payloadHash: HASH.slice(0, 8), logSource: 'text', log: LOG, options: {} },
+		});
+		expect((await execute.call(short, [createMockItem()]))[0].json.duplicate).toBe(true);
+	});
+
+	it('accepts the log as an array or an object from an expression', async () => {
+		const entry = { status: 'ok', payloadHash: HASH };
+		const asArray = createMockExecuteFunctions({
+			nodeParameters: {
+				payloadHash: HASH,
+				logSource: 'text',
+				log: [entry, { status: 'error', payloadHash: HASH }],
+				options: {},
+			},
+		});
+		const [a] = await execute.call(asArray, [createMockItem()]);
+		expect(a.json).toMatchObject({ duplicate: true, logFound: true, logEntries: 2 });
+
+		const asObject = createMockExecuteFunctions({
+			nodeParameters: { payloadHash: HASH, logSource: 'text', log: entry, options: {} },
+		});
+		const [o] = await execute.call(asObject, [createMockItem()]);
+		expect(o.json).toMatchObject({ duplicate: true, logFound: true, logEntries: 1 });
+	});
+
+	it('emits a failure item for an invalid hash with continueOnFail', async () => {
+		const fn = createMockExecuteFunctions({
+			nodeParameters: { payloadHash: 'zzz', logSource: 'text', log: LOG, options: {} },
+			continueOnFail: true,
+		});
+		const [failed] = await execute.call(fn, [createMockItem()]);
+		expect(failed.json).toMatchObject({ success: false, duplicate: false });
+		expect(String(failed.json.error)).toMatch(/hex string/);
+		expect(failed.pairedItem).toEqual({ item: 0 });
 	});
 });
