@@ -57,7 +57,17 @@ GitHub groups commits by contributor and links to PRs automatically.
 
 ## CI/CD Pipeline
 
+`test.yml` runs on every push to `main` and every pull request; `publish.yml` runs when a GitHub Release is created.
+
 ```
+push to main / pull request
+    │
+    ▼
+┌─────────────────────────────┐
+│  .github/workflows/         │
+│  test.yml                   │  pnpm install → build → lint → test:ci
+└─────────────────────────────┘
+
 pnpm release
     │
     ▼
