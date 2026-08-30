@@ -40,7 +40,7 @@ npm install n8n-nodes-pdf2invoice-api-xhub
 # restart n8n
 ```
 
-Requires n8n ≥ 1.0. For Validate/Generate install `n8n-nodes-invoice-api-xhub` as well.
+Requires Node.js **≥ 22.0**. For Validate/Generate install `n8n-nodes-invoice-api-xhub` as well.
 
 ## Quick start
 
