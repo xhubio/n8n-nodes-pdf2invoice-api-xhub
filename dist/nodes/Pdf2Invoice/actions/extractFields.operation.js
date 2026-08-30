@@ -80,7 +80,7 @@ exports.description = [
                 name: 'isLikelyScanned',
                 type: 'boolean',
                 default: false,
-                description: 'Whether the PDF was flagged as a scan without text layer; set to {{ $JSON.stats.isLikelyScanned }} after "Normalize Text"',
+                description: 'Whether the PDF was flagged as a scan without text layer — take it from stats.isLikelyScanned of "Normalize Text"',
             },
             {
                 displayName: 'When No Document Is Found',
@@ -110,23 +110,29 @@ exports.description = [
 ];
 async function execute(items) {
     const returnData = [];
-    // The rule set does not change per item — compile once, report a bad rule set once.
-    let compiled = null;
+    // Custom rules may come from an expression and differ per item — every distinct
+    // rule set is compiled once (the usual case, one JSON for all items, compiles once).
+    const cache = new Map();
     for (let i = 0; i < items.length; i++) {
         try {
             const options = this.getNodeParameter('options', i, {});
             const includeInput = options.includeInput === true;
             const base = includeInput ? items[i].json : {};
+            const source = this.getNodeParameter('rulesSource', i);
+            const rawRules = source === 'custom' ? this.getNodeParameter('rules', i, '') : null;
+            const cacheKey = source === 'custom'
+                ? `custom:${typeof rawRules === 'string' ? rawRules : JSON.stringify(rawRules)}`
+                : `preset:${source}`;
+            let compiled = cache.get(cacheKey);
             if (!compiled) {
-                const source = this.getNodeParameter('rulesSource', i);
-                const raw = source === 'custom' ? (0, params_1.readJsonParam)(this, 'rules', i) : (0, presets_1.getPreset)(source);
                 try {
-                    compiled = (0, rules_1.loadRules)(raw);
+                    compiled = (0, rules_1.loadRules)(source === 'custom' ? (0, params_1.coerceJson)(rawRules) : (0, presets_1.getPreset)(source));
                 }
                 catch (e) {
                     const message = e instanceof rules_1.RulesError ? e.message : `Rules: ${e.message}`;
                     throw new n8n_workflow_1.NodeOperationError(this.getNode(), message, { itemIndex: i });
                 }
+                cache.set(cacheKey, compiled);
             }
             if (options.isLikelyScanned === true) {
                 throw new n8n_workflow_1.NodeOperationError(this.getNode(), 'The PDF has no text layer (likely a scan). This node reads text only — add OCR in front of it or ask for the original PDF.', { itemIndex: i });
@@ -135,7 +141,7 @@ async function execute(items) {
             const documents = (0, extract_1.extractDocuments)(pages, compiled);
             if (!documents.length) {
                 const behaviour = String(options.noDocumentBehaviour ?? 'item');
-                const reason = `No document recognised in ${pages.length} page(s) with rule set "${this.getNodeParameter('rulesSource', i)}" — no unit carries the field "${compiled.pageSplit.skipWithout ?? '(none)'}". Either the template changed or the rules do not match this layout.`;
+                const reason = `No document recognised in ${pages.length} page(s) with rule set "${source}" — no unit carries the field "${compiled.pageSplit.skipWithout ?? '(none)'}". Either the template changed or the rules do not match this layout.`;
                 if (behaviour === 'error')
                     throw new n8n_workflow_1.NodeOperationError(this.getNode(), reason, { itemIndex: i });
                 if (behaviour === 'item') {
@@ -146,6 +152,7 @@ async function execute(items) {
                             document: null,
                             fields: {},
                             missing: [],
+                            missingRequired: [],
                             warnings: [reason],
                         },
                         binary: items[i].binary,

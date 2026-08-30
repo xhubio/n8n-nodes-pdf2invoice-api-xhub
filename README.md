@@ -46,7 +46,7 @@ Requires n8n ≥ 1.0. For Validate/Generate install `n8n-nodes-invoice-api-xhub`
 
 1. **Extract from File** (operation *PDF*, *Join Pages* **off**) on the incoming PDF.
 2. **PDF → Invoice (xhub) › Normalize Text** — defaults read `$json.text`, `$json.info`, `$json.metadata`.
-3. **› Extract Fields** — pick the preset *Generic Invoice (DE)* to see the shape, then copy it into *Custom Rules* and adapt the patterns to your template (enable *Include Unit Text* to see what the rules see). The *Rules* selector is a fixed choice, not an expression — per-department rule sets go into *Custom Rules (JSON)* as an expression such as `{{ $json.department.rules }}`.
+3. **› Extract Fields** — pick the preset *Generic Invoice (DE)* to see the shape, then copy it into *Custom Rules* and adapt the patterns to your template (enable *Include Unit Text* to see what the rules see). The *Rules* selector is a fixed choice, not an expression — per-department rule sets go into *Custom Rules (JSON)* as an expression such as `{{ $json.department.rules }}`; every distinct rule set is compiled once per run.
 4. **› Assemble Invoice** — paste your seller (address, VAT ID, contact, bank account) and a customer table `{ "<buyer name lower-case>": { email, leitwegId } }`. E-mail and Leitweg-ID are never printed on a PDF; they must come from here.
 5. **invoice-api.xhub › Validate** with `{{ $json.invoice }}`; gate on `valid` (and `results[]` for format-level rules).
 6. **› Fingerprint** → **Read/Write Files from Disk** (your log) → **› Check Duplicate** → IF `duplicate` is false → **invoice-api.xhub › Generate** → store as `{{ $json.fileName }}`, send, append a log line `{ "status": "ok", "payloadHash": … }`.

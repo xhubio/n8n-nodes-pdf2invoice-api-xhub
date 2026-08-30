@@ -8,7 +8,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { extractDocuments, missingRequired } from '../../../shared/extract';
 import { toPageStrings } from '../../../shared/normalize';
-import { failureItem, readJsonParam } from '../../../shared/params';
+import { coerceJson, failureItem, readJsonParam } from '../../../shared/params';
 import { getPreset } from '../../../shared/presets';
 import { type CompiledRules, RulesError, loadRules } from '../../../shared/rules';
 
@@ -88,7 +88,7 @@ export const description: INodeProperties[] = [
 				type: 'boolean',
 				default: false,
 				description:
-					'Whether the PDF was flagged as a scan without text layer; set to {{ $JSON.stats.isLikelyScanned }} after "Normalize Text"',
+					'Whether the PDF was flagged as a scan without text layer — take it from stats.isLikelyScanned of "Normalize Text"',
 			},
 			{
 				displayName: 'When No Document Is Found',
@@ -123,8 +123,9 @@ export async function execute(
 ): Promise<INodeExecutionData[]> {
 	const returnData: INodeExecutionData[] = [];
 
-	// The rule set does not change per item — compile once, report a bad rule set once.
-	let compiled: CompiledRules | null = null;
+	// Custom rules may come from an expression and differ per item — every distinct
+	// rule set is compiled once (the usual case, one JSON for all items, compiles once).
+	const cache = new Map<string, CompiledRules>();
 
 	for (let i = 0; i < items.length; i++) {
 		try {
@@ -132,15 +133,21 @@ export async function execute(
 			const includeInput = options.includeInput === true;
 			const base = includeInput ? items[i].json : {};
 
+			const source = this.getNodeParameter('rulesSource', i) as string;
+			const rawRules = source === 'custom' ? this.getNodeParameter('rules', i, '') : null;
+			const cacheKey =
+				source === 'custom'
+					? `custom:${typeof rawRules === 'string' ? rawRules : JSON.stringify(rawRules)}`
+					: `preset:${source}`;
+			let compiled = cache.get(cacheKey);
 			if (!compiled) {
-				const source = this.getNodeParameter('rulesSource', i) as string;
-				const raw = source === 'custom' ? readJsonParam(this, 'rules', i) : getPreset(source);
 				try {
-					compiled = loadRules(raw);
+					compiled = loadRules(source === 'custom' ? coerceJson(rawRules) : getPreset(source));
 				} catch (e) {
 					const message = e instanceof RulesError ? e.message : `Rules: ${(e as Error).message}`;
 					throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
 				}
+				cache.set(cacheKey, compiled);
 			}
 
 			if (options.isLikelyScanned === true) {
@@ -156,7 +163,7 @@ export async function execute(
 
 			if (!documents.length) {
 				const behaviour = String(options.noDocumentBehaviour ?? 'item');
-				const reason = `No document recognised in ${pages.length} page(s) with rule set "${this.getNodeParameter('rulesSource', i)}" — no unit carries the field "${compiled.pageSplit.skipWithout ?? '(none)'}". Either the template changed or the rules do not match this layout.`;
+				const reason = `No document recognised in ${pages.length} page(s) with rule set "${source}" — no unit carries the field "${compiled.pageSplit.skipWithout ?? '(none)'}". Either the template changed or the rules do not match this layout.`;
 				if (behaviour === 'error')
 					throw new NodeOperationError(this.getNode(), reason, { itemIndex: i });
 				if (behaviour === 'item') {
@@ -167,6 +174,7 @@ export async function execute(
 							document: null,
 							fields: {},
 							missing: [],
+							missingRequired: [],
 							warnings: [reason],
 						} as IDataObject,
 						binary: items[i].binary,

@@ -10,7 +10,9 @@ interface MockOverrides {
 /**
  * Minimal IExecuteFunctions for operation tests. No credentials, no HTTP —
  * this node is purely local. `getBinaryDataBuffer(i, prop)` returns the
- * buffer registered under `prop` in `binaryBuffers`.
+ * buffer registered under `prop` in `binaryBuffers`. A parameter value that
+ * is a function is called with the item index — for per-item values
+ * (`rules: (i) => RULES[i]`) or to simulate a failing expression.
  */
 export function createMockExecuteFunctions(overrides: MockOverrides = {}): IExecuteFunctions {
 	const nodeParameters = overrides.nodeParameters ?? {};
@@ -20,8 +22,11 @@ export function createMockExecuteFunctions(overrides: MockOverrides = {}): IExec
 	return {
 		getNodeParameter: jest
 			.fn()
-			.mockImplementation((name: string, _index: number, fallback?: unknown) => {
-				if (name in nodeParameters) return nodeParameters[name];
+			.mockImplementation((name: string, index: number, fallback?: unknown) => {
+				if (name in nodeParameters) {
+					const value = nodeParameters[name];
+					return typeof value === 'function' ? (value as (i: number) => unknown)(index) : value;
+				}
 				if (fallback !== undefined) return fallback;
 				throw new Error(`Parameter "${name}" not found in mock`);
 			}),
