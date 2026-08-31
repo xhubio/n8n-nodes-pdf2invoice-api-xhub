@@ -24,3 +24,5 @@ jobs:
       - run: pnpm build
       - run: pnpm lint
       - run: pnpm test:ci
+      # the committed suites must be what the tables produce — never edited by hand
+      - run: pnpm nanook:suites && git diff --exit-code test/nanook/suites

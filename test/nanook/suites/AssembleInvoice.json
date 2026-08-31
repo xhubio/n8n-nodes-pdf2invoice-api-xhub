@@ -1,0 +1,1525 @@
+{
+	"suiteName": "AssembleInvoice",
+	"origin": {
+		"table": "AssembleInvoice",
+		"file": "test/nanook/tables/AssembleInvoice.xlsx",
+		"tableDigest": "d21bf80e601910465fa1c85e41771be1f7b4c3d57c4069ad76e003d8f09d4686"
+	},
+	"tests": [
+		{
+			"name": "OK_1",
+			"desc": "Rechnung, ein Satz, alles stimmig",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 6,
+				"tc": "OK_1"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"typ::invoice",
+						"fehler::keine",
+						"warnung::keine",
+						"feld::invoice.total=2439.5",
+						"feld::invoice.taxSummary.length=1",
+						"feld::invoice.servicePeriod={\"start\":\"2026-07-01\",\"end\":\"2026-07-31\"}",
+						"feld::invoice.countrySpecific.buyerReference=\"991-12345-67\""
+					]
+				}
+			}
+		},
+		{
+			"name": "summen_1ct",
+			"desc": "Netto 1 ct neben der Positionssumme — Toleranz greift",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 7,
+				"tc": "summen_1ct"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050.01"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehler::keine",
+						"fehler::PDF2INV_TOTALS_MISMATCH@subtotal: nein",
+						"feld::invoice.subtotal=2050.01"
+					]
+				}
+			}
+		},
+		{
+			"name": "summen_5ct",
+			"desc": "Netto 5 ct daneben — Summen und Gesamtbetrag passen nicht",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 8,
+				"tc": "summen_5ct"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050.05"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"warnung::keine",
+						"fehler::PDF2INV_TOTALS_MISMATCH@subtotal",
+						"fehler::PDF2INV_TOTALS_MISMATCH@total",
+						"keine weiteren fehler"
+					]
+				}
+			}
+		},
+		{
+			"name": "steuer_zwei_saetze_ohne_zeilensatz",
+			"desc": "zwei USt-Zeilen, Positionen ohne Satz — kein Raten",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 9,
+				"tc": "steuer_zwei_saetze_ohne_zeilensatz"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionenOhneSteuersatz"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::1050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeilen19und7"
+						},
+						{
+							"name": "total",
+							"set": "zahl::1243.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"fehler::PDF2INV_TAX_MISMATCH@items",
+						"keine weiteren fehler"
+					]
+				}
+			}
+		},
+		{
+			"name": "steuer_zwei_saetze_mit",
+			"desc": "zwei USt-Zeilen, Positionen nennen den Satz — eine Zeile je Satz (BR-S-09)",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 10,
+				"tc": "steuer_zwei_saetze_mit"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19und7"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::1050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeilen19und7"
+						},
+						{
+							"name": "total",
+							"set": "zahl::1243.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehler::keine",
+						"warnung::keine",
+						"feld::invoice.total=1243.5",
+						"feld::invoice.taxSummary.length=2",
+						"feld::invoice.taxSummary[0].taxRate=19",
+						"feld::invoice.taxSummary[1].netAmount=50"
+					]
+				}
+			}
+		},
+		{
+			"name": "vorauszahlung_ok",
+			"desc": "Abschlagsrechnung: Brutto − gezahlt = Rest (BR-CO-16)",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 11,
+				"tc": "vorauszahlung_ok"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "partial"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "zahl::1000"
+						},
+						{
+							"name": "amountDue",
+							"set": "zahl::1439.5"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"typ::partial",
+						"fehler::keine",
+						"warnung::keine",
+						"fehler::PDF2INV_TOTALS_MISMATCH@amountDue: nein",
+						"feld::invoice.prepaidAmount=1000",
+						"feld::invoice.amountDue=fehlt"
+					]
+				}
+			}
+		},
+		{
+			"name": "amountDue_gleich_brutto",
+			"desc": "Rest = Brutto trotz Vorauszahlung — die Regel las den falschen Betrag",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 12,
+				"tc": "amountDue_gleich_brutto"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "partial"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "zahl::1000"
+						},
+						{
+							"name": "amountDue",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"fehler::PDF2INV_TOTALS_MISMATCH@amountDue",
+						"keine weiteren fehler"
+					]
+				}
+			}
+		},
+		{
+			"name": "nachlass_ein_satz",
+			"desc": "Nachlass 50,00 auf einen Satz: Basis 2.000,00, Netto bleibt Positionssumme (BT-106)",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 13,
+				"tc": "nachlass_ein_satz"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::380"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "gen::blank"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2380"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "zahl::50"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehler::keine",
+						"warnung::keine",
+						"feld::invoice.total=2380",
+						"feld::invoice.subtotal=2050",
+						"feld::invoice.taxSummary[0].netAmount=2000",
+						"feld::invoice.allowancesCharges[0].amount=50"
+					]
+				}
+			}
+		},
+		{
+			"name": "nachlass_zwei_saetze",
+			"desc": "Nachlass je Satz bei zwei Sätzen — Stufe 1 hat dafür kein Feld",
+			"tags": [
+				"valid",
+				"luecke"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 14,
+				"tc": "nachlass_zwei_saetze"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19und7"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::1050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeilen19und7"
+						},
+						{
+							"name": "total",
+							"set": "zahl::1243.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "offen:kein Feld für Nachlass je Satz (assemble.ts, Nachlass nur ein Satz)"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehler::keine",
+						"feld::invoice.allowancesCharges.length=2"
+					]
+				}
+			}
+		},
+		{
+			"name": "kaeufer_unbekannt",
+			"desc": "Empfänger nicht in der Kundentabelle — kein Empfänger, keine Käuferreferenz",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 15,
+				"tc": "kaeufer_unbekannt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "leer",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"fehler::PDF2INV_BUYER_UNKNOWN@buyer",
+						"fehler::PDF2INV_BUYER_REFERENCE_MISSING@countrySpecific.buyerReference",
+						"keine weiteren fehler",
+						"feld::checks.length=2"
+					]
+				}
+			}
+		},
+		{
+			"name": "verkaeufer_ohne_iban",
+			"desc": "Verkäufer ohne Bankverbindung — BR-DE-1",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 16,
+				"tc": "verkaeufer_ohne_iban"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "ohne iban",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"fehler::PDF2INV_SELLER_INCOMPLETE@seller.bankAccount",
+						"keine weiteren fehler",
+						"feld::invoice.paymentMethods=fehlt"
+					]
+				}
+			}
+		},
+		{
+			"name": "zeitraum_verkehrt",
+			"desc": "Leistungszeitraum endet vor dem Beginn",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 17,
+				"tc": "zeitraum_verkehrt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "invoice"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumVerkehrt"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"fehler::PDF2INV_MISSING_FIELD@servicePeriod",
+						"keine weiteren fehler",
+						"feld::invoice.servicePeriod=fehlt"
+					]
+				}
+			}
+		},
+		{
+			"name": "gutschrift_ohne_bezug",
+			"desc": "Gutschrift ohne Bezug auf die Rechnung — Warnung, kein Fehler (BT-25)",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 18,
+				"tc": "gutschrift_ohne_bezug"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "credit_note"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"typ::credit_note",
+						"fehler::keine",
+						"warnung::PDF2INV_REFERENCE_MISSING",
+						"keine weiteren warnungen",
+						"feld::invoice.total=2439.5",
+						"feld::invoice.referencedInvoiceNumber=fehlt"
+					]
+				}
+			}
+		},
+		{
+			"name": "unbekannter_typ",
+			"desc": "documentType „storno\" ist kein API-Typ — aus den Beträgen aufgelöst, Warnung",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "AssembleInvoice",
+				"column": 19,
+				"tc": "unbekannter_typ"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"verkaeufer": "vollstaendig",
+							"kundentabelle": "mit beispiel kunde",
+							"vorgabe": "standard"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "assemble"
+					},
+					"props": [
+						{
+							"name": "documentType",
+							"set": "storno"
+						},
+						{
+							"name": "invoiceNumber",
+							"set": "RE-2026-0100"
+						},
+						{
+							"name": "issueDate",
+							"set": "2026-07-14"
+						},
+						{
+							"name": "dueDate",
+							"set": "2026-08-13"
+						},
+						{
+							"name": "buyerAddress",
+							"set": "marke::adresseBeispielKunde"
+						},
+						{
+							"name": "items",
+							"set": "marke::positionen19"
+						},
+						{
+							"name": "subtotal",
+							"set": "zahl::2050"
+						},
+						{
+							"name": "taxAmount",
+							"set": "zahl::389.5"
+						},
+						{
+							"name": "taxBreakdown",
+							"set": "marke::steuerzeile19"
+						},
+						{
+							"name": "total",
+							"set": "zahl::2439.5"
+						},
+						{
+							"name": "allowanceAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "prepaidAmount",
+							"set": "gen::blank"
+						},
+						{
+							"name": "amountDue",
+							"set": "gen::blank"
+						},
+						{
+							"name": "referencedInvoiceNumber",
+							"set": "gen::blank"
+						},
+						{
+							"name": "servicePeriod",
+							"set": "marke::zeitraumJuli"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"typ::invoice",
+						"fehler::keine",
+						"warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS",
+						"keine weiteren warnungen"
+					]
+				}
+			}
+		}
+	]
+}

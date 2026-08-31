@@ -48,6 +48,9 @@
     "prepublishOnly": "pnpm build && pnpm lint",
     "test": "jest",
     "test:ci": "jest",
+    "nanook:tables": "tsx test/nanook/build/tabellen.mts",
+    "nanook:suites": "tsx test/nanook/build/suites.mts",
+    "nanook:check": "tsc -p test/nanook/tsconfig.json --noEmit",
     "release": "./scripts/release.sh",
     "release:minor": "./scripts/release.sh minor",
     "release:major": "./scripts/release.sh major"
@@ -67,13 +70,16 @@
     "@types/node": "^25.6.0",
     "@typescript-eslint/eslint-plugin": "^8.58.1",
     "@typescript-eslint/parser": "^8.58.1",
+    "@xhubio/nanook-table": "3.0.1",
     "eslint": "^8.57.1",
     "eslint-plugin-n8n-nodes-base": "^1.16.6",
+    "exceljs": "^4.4.0",
     "gulp": "^5.0.1",
     "jest": "^30.3.0",
     "n8n-workflow": "^2.13.1",
     "prettier": "^3.8.2",
     "ts-jest": "^29.4.9",
+    "tsx": "^4.23.13",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {

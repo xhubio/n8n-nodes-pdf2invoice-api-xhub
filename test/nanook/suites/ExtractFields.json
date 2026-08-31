@@ -1,0 +1,2079 @@
+{
+	"suiteName": "ExtractFields",
+	"origin": {
+		"table": "ExtractFields",
+		"file": "test/nanook/tables/ExtractFields.xlsx",
+		"tableDigest": "d8d30d8e0bd6ce4fbe4865a3f86de16c33c3680751cd2346d2a289e2e429bfba"
+	},
+	"tests": [
+		{
+			"name": "OK_1",
+			"desc": "Rechnung, jede Zeile in der bevorzugten Form — alles gelesen",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 6,
+				"tc": "OK_1"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"typ::invoice",
+						"fehlt::keine",
+						"feld::document.type=\"invoice\"",
+						"feld::fields.invoiceNumber=\"RE-2026-0042\"",
+						"feld::fields.issueDate=\"2026-07-14\"",
+						"feld::fields.orderNumber=\"PO-4711\"",
+						"feld::fields.servicePeriod={\"start\":\"2026-07-01\",\"end\":\"2026-07-31\"}",
+						"feld::fields.buyerAddress.name=\"Beispiel Kunde AG\"",
+						"feld::fields.buyerAddress.countryCode=\"DE\"",
+						"feld::fields.items.length=3",
+						"feld::fields.items[0].quantity=10",
+						"feld::fields.items[0].unitPrice=150",
+						"feld::fields.subtotal=2050",
+						"feld::fields.taxRate=19",
+						"feld::fields.taxAmount=389.5",
+						"feld::fields.taxBreakdown.length=1",
+						"feld::fields.total=2439.5",
+						"feld::fields.dueDate=\"2026-08-13\"",
+						"feld::fields.sellerVatId=\"DE123456788\""
+					]
+				}
+			}
+		},
+		{
+			"name": "adresse_ohne_land",
+			"desc": "Adressblock ohne Landzeile — das Vorgabeland gilt, die Stadt bleibt Stadt",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 7,
+				"tc": "adresse_ohne_land"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseOhneLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.buyerAddress.countryCode=\"DE\"",
+						"feld::fields.buyerAddress.city=\"Beispielstadt\""
+					]
+				}
+			}
+		},
+		{
+			"name": "adresse_fehlt",
+			"desc": "kein Adressblock — buyerAddress fehlt, ist aber keine Pflicht",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 8,
+				"tc": "adresse_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "gen::blank"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"feld::document.type=\"invoice\"",
+						"fehlt::buyerAddress",
+						"feld::fields.buyerAddress=null"
+					]
+				}
+			}
+		},
+		{
+			"name": "gutschrift",
+			"desc": "Gutschrift mit ihrem Regelwerk: Gutschrift Nr., Gutschriftsdatum, „Zzgl. MwSt.\" — Bestellnummer liest es nicht (Referenz:)",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 9,
+				"tc": "gutschrift"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-credit-note-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Gutschrift Nr.: GS-2026-0007"
+						},
+						{
+							"name": "datum",
+							"set": "Gutschriftsdatum: 14.07.2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "Zzgl. MwSt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"feld::fields.issueDate=\"2026-07-14\"",
+						"feld::fields.items.length=3",
+						"feld::fields.subtotal=2050",
+						"feld::fields.taxAmount=389.5",
+						"feld::fields.total=2439.5",
+						"typ::credit_note",
+						"feld::fields.invoiceNumber=\"GS-2026-0007\"",
+						"fehlt::orderNumber",
+						"fehlt::referencedInvoiceNumber"
+					]
+				}
+			}
+		},
+		{
+			"name": "teilrechnung",
+			"desc": "Teilrechnung mit ihrem Regelwerk: „Nettobetrag\" ist dort die Bemessungsgrundlage, subtotal fehlt",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 10,
+				"tc": "teilrechnung"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-partial-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Teilrechnung Nr.: TR-2026-0001"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"feld::fields.servicePeriod={\"start\":\"2026-07-01\",\"end\":\"2026-07-31\"}",
+						"feld::fields.items.length=3",
+						"feld::fields.total=2439.5",
+						"typ::partial",
+						"feld::fields.invoiceNumber=\"TR-2026-0001\"",
+						"feld::fields.taxableAmount=2050",
+						"fehlt::subtotal"
+					]
+				}
+			}
+		},
+		{
+			"name": "rechnungskorrektur",
+			"desc": "Rechnungskorrektur mit ihrem Regelwerk und der Bezugszeile — Nummer und Datum der Rechnung",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 11,
+				"tc": "rechnungskorrektur"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-correction-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungskorrektur Nr.: RK-2026-0002"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "zu Rechnung Nr. RE-2026-0042 vom 14.07.2026"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.items.length=3",
+						"feld::fields.total=2439.5",
+						"typ::correction",
+						"feld::fields.invoiceNumber=\"RK-2026-0002\"",
+						"feld::fields.referencedInvoiceNumber=\"RE-2026-0042\"",
+						"feld::fields.referencedInvoiceDate=\"2026-07-14\""
+					]
+				}
+			}
+		},
+		{
+			"name": "stornorechnung",
+			"desc": "Stornorechnung: das Korrektur-Regelwerk liest sie als Gutschrift (381); das Vorzeichen ist Sache der Matrix Belegart",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 12,
+				"tc": "stornorechnung"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-correction-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Stornorechnung Nr.: ST-2026-0005"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "zu Rechnung Nr. RE-2026-0042 vom 14.07.2026"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"typ::credit_note",
+						"feld::fields.referencedInvoiceNumber=\"RE-2026-0042\"",
+						"feld::fields.invoiceNumber=\"ST-2026-0005\""
+					]
+				}
+			}
+		},
+		{
+			"name": "label_fehlt",
+			"desc": "keine Belegnummer-Zeile — die Seite gilt als Anlage (skipWithout), kein Dokument",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 13,
+				"tc": "label_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "gen::blank"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"feld::document=null",
+						"feld::fields.invoiceNumber=fehlt"
+					]
+				}
+			}
+		},
+		{
+			"name": "datum_numerisch",
+			"desc": "Rechnungsdatum 14.07.2026",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 14,
+				"tc": "datum_numerisch"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14.07.2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.issueDate=\"2026-07-14\""
+					]
+				}
+			}
+		},
+		{
+			"name": "datum_iso",
+			"desc": "Rechnungsdatum 2026-07-14",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 15,
+				"tc": "datum_iso"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 2026-07-14"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.issueDate=\"2026-07-14\""
+					]
+				}
+			}
+		},
+		{
+			"name": "datum_fehlt",
+			"desc": "keine Datumszeile — Pflichtfeld, das Dokument ist nicht verwendbar; nie „heute\"",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 16,
+				"tc": "datum_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"feld::document.type=\"invoice\"",
+						"pflicht fehlt::issueDate",
+						"feld::fields.issueDate=null"
+					]
+				}
+			}
+		},
+		{
+			"name": "bestellnummer_fehlt",
+			"desc": "keine Bestellnummer — fehlt, keine Pflicht",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 17,
+				"tc": "bestellnummer_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "gen::blank"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::orderNumber",
+						"feld::fields.orderNumber=null"
+					]
+				}
+			}
+		},
+		{
+			"name": "zeitraum_paar",
+			"desc": "Leistungszeitraum als Datumspaar",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 18,
+				"tc": "zeitraum_paar"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: 01.07.2026 - 31.07.2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.servicePeriod={\"start\":\"2026-07-01\",\"end\":\"2026-07-31\"}"
+					]
+				}
+			}
+		},
+		{
+			"name": "zeitraum_haengend",
+			"desc": "Leistungszeitraum mit haengendem Trenner (pdf.js brach die Zeile) — das Ende wird nie geraten",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 19,
+				"tc": "zeitraum_haengend"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: 01.07.2026 –"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::servicePeriod",
+						"feld::fields.servicePeriod=null"
+					]
+				}
+			}
+		},
+		{
+			"name": "zeitraum_fehlt",
+			"desc": "kein Leistungszeitraum",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 20,
+				"tc": "zeitraum_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "gen::blank"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::servicePeriod",
+						"feld::fields.servicePeriod=null"
+					]
+				}
+			}
+		},
+		{
+			"name": "positionen_nur_betrag",
+			"desc": "Positionen nur mit Betrag — Menge 1, kein Einzelpreis",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 21,
+				"tc": "positionen_nur_betrag"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenNurBetrag"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.items.length=3",
+						"feld::fields.items[0].quantity=1",
+						"feld::fields.items[0].unitPrice=null",
+						"feld::fields.items[0].netAmount=1500"
+					]
+				}
+			}
+		},
+		{
+			"name": "positionen_keine",
+			"desc": "keine Positionszeile — items leer (Warnung im Dokument), die Summen bleiben lesbar",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 22,
+				"tc": "positionen_keine"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "gen::blank"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.subtotal=2050",
+						"feld::fields.items.length=0"
+					]
+				}
+			}
+		},
+		{
+			"name": "ust_7",
+			"desc": "USt 7 % auf 2.050,00 = 143,50 — Brutto 2.193,50",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 23,
+				"tc": "ust_7"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 7 % 143,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.193,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::keine",
+						"feld::fields.taxRate=7",
+						"feld::fields.taxAmount=143.5",
+						"feld::fields.taxBreakdown[0].taxRate=7",
+						"feld::fields.total=2193.5"
+					]
+				}
+			}
+		},
+		{
+			"name": "ust_beide",
+			"desc": "zwei Saetze, Satz am Zeilenende — die generische items.line liest die Zeilen nicht (kein taxRate-Group): Nettobasis je Satz fehlt, benannt",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 24,
+				"tc": "ust_beide"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenZweiSaetze"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 1.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "marke::ustZeilenBeide"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 1.243,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"feld::fields.taxRate=19",
+						"feld::fields.items.length=0",
+						"feld::fields.taxBreakdown.length=2",
+						"fehlt::taxBreakdown[0].netAmount",
+						"fehlt::taxBreakdown[1].netAmount",
+						"feld::fields.taxAmount=190",
+						"feld::fields.subtotal=1050",
+						"feld::fields.total=1243.5"
+					]
+				}
+			}
+		},
+		{
+			"name": "ust_keine",
+			"desc": "keine USt-Zeile — Satz und Steuer fehlen, keine Pflicht",
+			"tags": [
+				"valid"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 25,
+				"tc": "ust_keine"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "gen::blank"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "Gesamtbetrag 2.439,50 EUR"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "angenommen",
+					"effect": [
+						"fehlt::taxRate",
+						"fehlt::taxAmount",
+						"feld::fields.taxBreakdown.length=0"
+					]
+				}
+			}
+		},
+		{
+			"name": "gesamt_fehlt",
+			"desc": "keine Gesamtbetrag-Zeile — Pflichtfeld",
+			"tags": [
+				"negative"
+			],
+			"origin": {
+				"table": "ExtractFields",
+				"column": 26,
+				"tc": "gesamt_fehlt"
+			},
+			"actions": [
+				{
+					"meta": {
+						"pagename": "basestate"
+					},
+					"props": [
+						{
+							"regelwerk": "generic-invoice-de"
+						}
+					]
+				},
+				{
+					"meta": {
+						"pagename": "extract"
+					},
+					"props": [
+						{
+							"name": "kopfzeile",
+							"set": "Musterfirma GmbH · Musterstraße 1 · 12345 Musterstadt"
+						},
+						{
+							"name": "adresse",
+							"set": "marke::adresseMitLand"
+						},
+						{
+							"name": "belegLabel",
+							"set": "Rechnungsnummer: RE-2026-0042"
+						},
+						{
+							"name": "datum",
+							"set": "Rechnungsdatum: 14. Juli 2026"
+						},
+						{
+							"name": "bezugszeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "bestellnummer",
+							"set": "Bestellnummer: PO-4711"
+						},
+						{
+							"name": "leistungszeitraum",
+							"set": "Leistungszeitraum: Juli 2026"
+						},
+						{
+							"name": "positionen",
+							"set": "marke::positionenMengeMalPreis"
+						},
+						{
+							"name": "nettozeile",
+							"set": "Nettobetrag 2.050,00 EUR"
+						},
+						{
+							"name": "ustZeilen",
+							"set": "+ USt. 19 % 389,50 EUR"
+						},
+						{
+							"name": "gesamtzeile",
+							"set": "gen::blank"
+						},
+						{
+							"name": "faelligkeit",
+							"set": "Fällig bis zum 13.08.2026 ohne Abzug."
+						},
+						{
+							"name": "ustIdNr",
+							"set": "USt-IdNr.: DE123456788"
+						},
+						{
+							"name": "absenden",
+							"click": true
+						}
+					]
+				}
+			],
+			"expectation": {
+				"api": {
+					"result": "abgelehnt",
+					"effect": [
+						"pflicht fehlt::total",
+						"feld::fields.total=null"
+					]
+				}
+			}
+		}
+	]
+}

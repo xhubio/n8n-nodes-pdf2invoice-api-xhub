@@ -1,0 +1,77 @@
+Tabelle Belegart — erzeugt von test/nanook/build/tabellen.mts
+Nicht von Hand bearbeiten; ein Handedit ist ein dokumentiertes Ereignis (test/nanook/README.md).
+Matrix (<MATRIX_TABLE>): Zeile = Zustand, Spalte = Aktion; Zelle = „Reaktion; Wirkung; …" oder „offen:<Grund>" (Luecke). Leer ist verboten.
+
+====================================================================================================
+Blatt Belegart — 6 Zeilen × 3 Spalten = 18 Zellen: 17 entschieden, 1 offen · Aufbau aus den Spalten (ref::)
+====================================================================================================
+Zeilen — fields.documentType — die Aktion: der Typ wird gesetzt:
+  r0   invoice      [inv  ]  documentType=invoice
+                            — Rechnung (380)
+  r1   credit_note  [cn   ]  documentType=credit_note
+                            — Gutschrift (381) — der Typ traegt das Vorzeichen (BR-27)
+  r2   correction   [corr ]  documentType=correction
+                            — Rechnungskorrektur (384) — Betraege bleiben wie gedruckt
+  r3   partial      [part ]  documentType=partial
+                            — Abschlagsrechnung (326)
+  r4   unbekannt    [unbek]  documentType=storno
+                            — „storno" ist kein API-Typ — aus den Betraegen aufgeloest, Warnung
+  r5   fehlt        [fehlt]  documentType=gen::blank
+                            — kein documentType im fields JSON — aus den Betraegen aufgeloest, ohne Warnung
+
+Spalten — gedrucktes Vorzeichen — der Aufbau: OK_1 aus AssembleInvoice mit diesen Betraegen:
+  c0   positiv            [pos ]  ref::AssembleInvoice::OK_1
+                                 — Betraege wie gedruckt: 2.050,00 + 389,50 = 2.439,50
+  c1   negativ            [neg ]  ref::AssembleInvoice::OK_1; items=marke::positionen19negativ; subtotal=zahl::-2050; taxAmount=zahl::-389.5; taxBreakdown=marke::steuerzeile19negativ; total=zahl::-2439.5
+                                 — dieselben Betraege negativ gedruckt (Storno-Layout)
+  c2   kein Gesamtbetrag  [ohne]  ref::AssembleInvoice::OK_1; subtotal=gen::blank; taxAmount=gen::blank; taxBreakdown=gen::blank; total=gen::blank
+                                 — nur Positionen gelesen — kein Netto, keine USt-Zeile, kein Brutto
+
+Raster (+ angenommen · - abgelehnt · o offen):
+              | positiv | negativ | kein Gesamtbetrag
+  ------------+---------+---------+------------------
+  invoice     |    +    |    +    |         +        
+  credit_note |    +    |    +    |         +        
+  correction  |    +    |    +    |         +        
+  partial     |    +    |    o    |         +        
+  unbekannt   |    +    |    +    |         +        
+  fehlt       |    +    |    +    |         +        
+
+Zellen (r<Zeile>:c<Spalte> — nanooks Fallname):
+  r0:c0  invoice × positiv
+         angenommen; fehler::keine; typ::invoice; warnung::keine; feld::invoice.total=2439.5
+  r0:c1  invoice × negativ
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5; feld::invoice.items[0].quantity=10
+  r0:c2  invoice × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::invoice; warnung::keine; feld::invoice.subtotal=2050; feld::invoice.total=2439.5
+  r1:c0  credit_note × positiv
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5; feld::invoice.items[0].quantity=10
+  r1:c1  credit_note × negativ
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS: nein; feld::invoice.total=2439.5; feld::invoice.items[0].quantity=10
+  r1:c2  credit_note × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5
+  r2:c0  correction × positiv
+         angenommen; fehler::keine; typ::correction; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5
+  r2:c1  correction × negativ
+         angenommen; fehler::keine; typ::correction; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=-2439.5; feld::invoice.items[0].quantity=-10
+  r2:c2  correction × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::correction; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5
+  r3:c0  partial × positiv
+         angenommen; fehler::keine; typ::partial; warnung::keine; feld::invoice.total=2439.5
+  r3:c1  partial × negativ
+         offen:SOLL offen — negativer Beleg unter Typ partial: Warnung? Vorzeichen? (Frage an Patrick, 2026-08-30)
+  r3:c2  partial × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::partial; warnung::keine; feld::invoice.total=2439.5
+  r4:c0  unbekannt × positiv
+         angenommen; fehler::keine; typ::invoice; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS; keine weiteren warnungen; feld::invoice.total=2439.5
+  r4:c1  unbekannt × negativ
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5
+  r4:c2  unbekannt × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::invoice; warnung::PDF2INV_DOCUMENT_TYPE_AMBIGUOUS; keine weiteren warnungen; feld::invoice.total=2439.5
+  r5:c0  fehlt × positiv
+         angenommen; fehler::keine; typ::invoice; warnung::keine; feld::invoice.total=2439.5
+  r5:c1  fehlt × negativ
+         angenommen; fehler::keine; typ::credit_note; warnung::PDF2INV_REFERENCE_MISSING; keine weiteren warnungen; feld::invoice.total=2439.5; feld::invoice.items[0].quantity=10
+  r5:c2  fehlt × kein Gesamtbetrag
+         angenommen; fehler::keine; typ::invoice; warnung::keine; feld::invoice.total=2439.5
+
