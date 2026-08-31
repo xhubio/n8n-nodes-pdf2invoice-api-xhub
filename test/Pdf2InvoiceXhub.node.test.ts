@@ -16,6 +16,7 @@ describe('Pdf2InvoiceXhub node', () => {
 		]);
 		expect(node.description.credentials ?? []).toEqual([]);
 		expect(node.description.name).toBe('pdf2InvoiceXhub');
+		expect(node.description.usableAsTool).toBe(true);
 	});
 
 	it('dispatches an operation and rejects unknown ones', async () => {

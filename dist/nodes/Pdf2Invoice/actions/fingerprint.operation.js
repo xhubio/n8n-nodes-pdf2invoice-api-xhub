@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.description = void 0;
 exports.execute = execute;
+const n8n_workflow_1 = require("n8n-workflow");
 const filename_1 = require("../../../shared/filename");
 const hash_1 = require("../../../shared/hash");
 const params_1 = require("../../../shared/params");
@@ -108,7 +109,9 @@ async function execute(items) {
                 returnData.push((0, params_1.failureItem)(error, i));
                 continue;
             }
-            throw error;
+            if (error instanceof n8n_workflow_1.NodeOperationError)
+                throw error;
+            throw new n8n_workflow_1.NodeOperationError(this.getNode(), error, { itemIndex: i });
         }
     }
     return returnData;

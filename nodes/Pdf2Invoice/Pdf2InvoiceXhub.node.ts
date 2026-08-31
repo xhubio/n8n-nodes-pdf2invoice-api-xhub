@@ -22,6 +22,7 @@ export class Pdf2InvoiceXhub implements INodeType {
 		icon: 'file:pdf2Invoice.svg',
 		group: ['transform'],
 		version: 1,
+		usableAsTool: true,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
 			'Read legacy PDF invoices with rules, assemble EN 16931 invoice data with checks, fingerprint and de-duplicate — pairs with invoice-api.xhub',

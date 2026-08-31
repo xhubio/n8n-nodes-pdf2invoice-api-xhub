@@ -221,7 +221,8 @@ export async function execute(
 				returnData.push(failureItem(error, i, { documentsFound: 0 }));
 				continue;
 			}
-			throw error;
+			if (error instanceof NodeOperationError) throw error;
+			throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 		}
 	}
 

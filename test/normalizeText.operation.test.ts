@@ -1,3 +1,5 @@
+import { NodeOperationError } from 'n8n-workflow';
+
 import { execute } from '../nodes/Pdf2Invoice/actions/normalizeText.operation';
 import { createMockExecuteFunctions, createMockItem } from './helpers/mockExecuteFunctions';
 
@@ -38,6 +40,13 @@ describe('normalizeText.operation', () => {
 		expect(failed.pairedItem).toEqual({ item: 0 });
 
 		const strict = createMockExecuteFunctions({ nodeParameters });
-		await expect(execute.call(strict, [createMockItem()])).rejects.toThrow('Expression failed');
+		let thrown: unknown;
+		try {
+			await execute.call(strict, [createMockItem()]);
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(NodeOperationError);
+		expect((thrown as NodeOperationError).message).toContain('Expression failed');
 	});
 });

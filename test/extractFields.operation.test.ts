@@ -1,3 +1,5 @@
+import { NodeOperationError } from 'n8n-workflow';
+
 import { execute } from '../nodes/Pdf2Invoice/actions/extractFields.operation';
 import * as rulesModule from '../shared/rules';
 import {
@@ -48,9 +50,17 @@ describe('extractFields.operation', () => {
 				options: {},
 			},
 		});
-		await expect(execute.call(bad, [createMockItem()])).rejects.toThrow(
-			/fields\.a: needs exactly one/,
-		);
+		let thrown: unknown;
+		try {
+			await execute.call(bad, [createMockItem()]);
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(NodeOperationError);
+		const message = (thrown as NodeOperationError).message;
+		expect(message).toMatch(/fields\.a: needs exactly one/);
+		// passed through untouched — a double wrap would repeat the text
+		expect(message.match(/needs exactly one/g)).toHaveLength(1);
 	});
 
 	it('compiles every distinct custom rule set once and applies it per item', async () => {

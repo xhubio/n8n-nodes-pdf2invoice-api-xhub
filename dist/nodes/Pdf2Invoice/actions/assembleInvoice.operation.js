@@ -263,7 +263,9 @@ async function execute(items) {
                 returnData.push((0, params_1.failureItem)(error, i, { ok: false }));
                 continue;
             }
-            throw error;
+            if (error instanceof n8n_workflow_1.NodeOperationError)
+                throw error;
+            throw new n8n_workflow_1.NodeOperationError(this.getNode(), error, { itemIndex: i });
         }
     }
     return returnData;
